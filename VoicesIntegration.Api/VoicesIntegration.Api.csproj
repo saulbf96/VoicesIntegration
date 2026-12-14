@@ -18,4 +18,16 @@
     <ProjectReference Include="..\VoicesIntegration.Infrastructure\VoicesIntegration.Infrastructure.csproj" />
   </ItemGroup>
 
+  <!-- Si falta la pantalla (repo recien clonado), al compilar la API se compila el front Angular (VoicesIntegration.Web -> wwwroot).
+       Si ya existe no hace nada: despues de cambiar el front, correr "npm run build" en VoicesIntegration.Web. -->
+  <PropertyGroup>
+    <CarpetaFront>$(MSBuildProjectDirectory)\..\VoicesIntegration.Web</CarpetaFront>
+  </PropertyGroup>
+  <Target Name="CompilarFrontSiFalta" BeforeTargets="BeforeBuild"
+          Condition="!Exists('$(MSBuildProjectDirectory)\wwwroot\index.html') And Exists('$(CarpetaFront)\package.json')">
+    <Message Importance="high" Text="No esta la pantalla en wwwroot: compilando el front Angular..." />
+    <Exec Command="npm install" WorkingDirectory="$(CarpetaFront)" Condition="!Exists('$(CarpetaFront)\node_modules')" />
+    <Exec Command="npm run build -- --delete-output-path=false" WorkingDirectory="$(CarpetaFront)" />
+  </Target>
+
 </Project>

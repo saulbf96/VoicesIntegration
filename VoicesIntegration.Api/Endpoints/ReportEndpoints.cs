@@ -27,7 +27,7 @@ public static class ReportEndpoints
             })
             .WithTags("Reportes")
             .WithName("GetGapReport")
-            .RequireInternalNetworkOrApiKey();
+            .RequireAuthorization(AutenticacionVoices.Consulta);
 
         return app;
     }

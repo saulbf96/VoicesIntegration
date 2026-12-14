@@ -36,9 +36,13 @@ builder.Services.AddOptions<SecurityOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
+builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
+
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.PostConfigure<VoicesIntegration.Infrastructure.Monitoring.LimpiezaLogsOptions>(o => o.FilePath = logDir);
+
+builder.Services.AddAutenticacionVoices(builder.Configuration);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -57,10 +61,12 @@ builder.Services.AddRateLimiter(options =>
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
     });
+    options.AgregarLimiteLogin(builder.Configuration.GetValue("Security:LoginPorMinutoPorIp", 30));
 });
 
 var app = builder.Build();
 
+app.UseCabecerasSeguridad();
 app.UseExceptionHandler();
 
 app.UseSerilogRequestLogging(o =>
@@ -84,46 +90,14 @@ else
 if (app.Configuration.GetValue("Security:RedirectToHttps", false))
     app.UseHttpsRedirection();
 
-// La direccion principal abre la pantalla de recuperacion.
-// Comparacion exacta: "/recuperar/" (con diagonal) no entra aqui, la sirve UseDefaultFiles.
-app.Use(async (context, next) =>
-{
-    var path = context.Request.Path;
-    if (path.Equals("/", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/recuperar", StringComparison.OrdinalIgnoreCase))
-    {
-        context.Response.Redirect("/recuperar/");
-        return;
-    }
-    await next();
-});
-
-// Mantenimiento de /recuperar: en vez de la pantalla sale SOLO la pagina de mantenimiento (las imagenes si se sirven)
-app.Use(async (context, next) =>
-{
-    var path = context.Request.Path;
-    if ((path.Equals("/recuperar/", StringComparison.OrdinalIgnoreCase) || path.Equals("/recuperar/index.html", StringComparison.OrdinalIgnoreCase))
-        && VoicesIntegration.Api.Endpoints.RecoveryMaintenance.Motivo(app.Environment) is { } motivo)
-    {
-        var pagina = app.Environment.WebRootFileProvider.GetFileInfo("recuperar/mantenimiento.html");
-        string html;
-        await using (var s = pagina.CreateReadStream())
-        using (var sr = new StreamReader(s))
-            html = await sr.ReadToEndAsync();
-        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-        context.Response.Headers.RetryAfter = "60";
-        context.Response.Headers.CacheControl = "no-store";
-        context.Response.ContentType = "text/html; charset=utf-8";
-        await context.Response.WriteAsync(html.Replace("{{MENSAJE}}", System.Net.WebUtility.HtmlEncode(motivo)));
-        return;
-    }
-    await next();
-});
-
-app.UseDefaultFiles();
+// Archivos de la pantalla Angular (js, css, fuentes, logos). Las rutas (/login, /recuperar, ...) las da MapPantalla.
 app.UseStaticFiles();
 
+app.UseAuthentication();
 app.UseRateLimiter();
+app.UseValidacionCsrf();
+app.UseAuthorization();
+app.UseMantenimiento();
 
 // Healthy / Degraded (bandeja) / Unhealthy (BD)
 app.MapHealthChecks("/health");
@@ -143,13 +117,16 @@ app.MapHealthChecks("/health/detalle", new HealthCheckOptions
             })
         }));
     }
-});
+}).RequireAuthorization(AutenticacionVoices.Estado);
 
+app.MapAuthEndpoints();
+app.MapUsuariosEndpoints();
 app.MapWebhookEndpoints();
 app.MapBlasterEndpoints();
 app.MapReportEndpoints();
 app.MapRecoveryEndpoints();
 app.MapDiagnosticoEndpoints();
+app.MapPantalla();
 
 try
 {

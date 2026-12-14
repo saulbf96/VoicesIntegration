@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Recovery.RecoveryService>();
         services.AddScoped<GetCallHandler>();
         services.AddScoped<GetOutboundRoutesHandler>();
+        services.AddScoped<Features.Usuarios.UsuariosService>();
 
         services.AddSingleton<WebhookInboxProcessor>();
 

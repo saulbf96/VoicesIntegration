@@ -1,0 +1,228 @@
+<div class="page-head">
+  <div class="wrap row-between">
+    <div class="stack">
+      <h1>Usuarios</h1>
+      <p>Quién puede entrar a la pantalla y qué puede hacer. Cada cambio queda en la <a routerLink="/auditoria">auditoría</a>.</p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="nuevo()">+ Nuevo usuario</button>
+  </div>
+</div>
+
+<main class="wrap">
+  @if (aviso()) { <div class="alerta ok" role="status">{{ aviso() }} <button type="button" class="link-btn" (click)="aviso.set(null)">Cerrar</button></div> }
+  @if (error()) { <div class="alerta err" role="alert">{{ error() }}</div> }
+
+  @if (sesion.esRoot() && mant(); as m) {
+    <section class="card mant" [class.prendido]="m.activo">
+      <div class="card-head between">
+        <div class="row"><h2>Modo mantenimiento</h2><span [class]="'tag ' + (m.activo ? 'unhealthy' : 'healthy')">{{ m.activo ? 'ACTIVO' : 'APAGADO' }}</span></div>
+        @if (m.fecha) { <span class="muted small">Último cambio {{ fmtFecha(m.fecha) }}@if (m.por) { por {{ m.por }}}</span> }
+      </div>
+      <div class="card-body">
+        <p class="muted m0">Activo: <strong>nadie más que root</strong> puede entrar ni usar la pantalla; los demás ven el mensaje. El webhook de Voices sigue guardando normal.</p>
+        @if (errorMant()) { <div class="alerta err" role="alert">{{ errorMant() }}</div> }
+        <div class="field">
+          <label for="m-msg">Mensaje para los usuarios</label>
+          <input id="m-msg" class="input" maxlength="500" [(ngModel)]="mensajeMant" placeholder="Estamos actualizando el sistema. Intenta en otro momento.">
+        </div>
+        <div class="acciones-fila fin">
+          @if (m.activo) {
+            <button type="button" class="btn btn-sm btn-primary" (click)="confirmarMant.set(false)">Apagar mantenimiento</button>
+          } @else {
+            <button type="button" class="btn btn-sm btn-danger" (click)="confirmarMant.set(true)">Activar mantenimiento</button>
+          }
+        </div>
+      </div>
+    </section>
+  }
+
+  <div class="resumen">
+    <div class="caja"><span>Usuarios</span><b>{{ resumen().total }}</b></div>
+    <div class="caja"><span>Activos</span><b>{{ resumen().activos }}</b></div>
+    <div class="caja"><span>Root y administradores activos</span><b>{{ resumen().admins }}</b></div>
+    <div class="caja" [class.alerta-num]="resumen().bloqueados > 0"><span>Bloqueados por intentos</span><b>{{ resumen().bloqueados }}</b></div>
+  </div>
+
+  <section class="card">
+    <div class="filters" role="search" aria-label="Filtrar usuarios">
+      <div class="field grow"><label for="u-q">Buscar</label>
+        <input id="u-q" class="input" type="search" placeholder="Usuario, nombre o correo" [ngModel]="q()" (ngModelChange)="q.set($event)"></div>
+      <div class="field"><label for="u-rol">Rol</label>
+        <select id="u-rol" class="input" [ngModel]="filtroRol()" (ngModelChange)="filtroRol.set($event)">
+          <option value="">Todos</option>
+          @for (r of FILTRO_ROLES; track r.valor) { <option [value]="r.valor">{{ r.texto }}</option> }
+        </select></div>
+      <div class="field"><label for="u-est">Estado</label>
+        <select id="u-est" class="input" [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+          <option value="">Todos</option><option value="activos">Activos</option>
+          <option value="bloqueados">Bloqueados por intentos</option><option value="desactivados">Desactivados</option>
+        </select></div>
+    </div>
+    <div class="table-wrap">
+      <table class="responsive usuarios">
+        <thead><tr><th>Usuario</th><th>Rol</th><th>Páginas</th><th>Estado</th><th>Último acceso</th><th>Alta</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @if (cargando() && !usuarios().length) {
+            <tr class="empty"><td colspan="7">Cargando...</td></tr>
+          }
+          @for (u of filtrados(); track u.id) {
+            <tr [class.apagado]="!u.activo">
+              <td data-l="Usuario"><div><span class="fw5">{{ u.nombre }}</span>@if (esYo(u)) { <span class="tag celeste">TÚ</span> }
+                <small>{{ u.usuario }}@if (u.correo) { · {{ u.correo }}}</small></div></td>
+              <td data-l="Rol"><span [class]="'tag ' + (u.rol === 'ROOT' ? 'unhealthy' : u.rol === 'ADMIN' ? 'info' : u.rol === 'OPERADOR' ? 'celeste' : 'ok')">{{ rolTexto(u.rol).toUpperCase() }}</span></td>
+              <td data-l="Páginas"><div class="chips">@for (p of u.paginas; track p) { <span class="chip">{{ paginaTexto(p) }}</span> } @empty { <span class="muted">Ninguna</span> }</div></td>
+              <td data-l="Estado"><div class="stack gap4">
+                @if (!u.activo) { <span class="st off"><i></i>DESACTIVADO</span> }
+                @else if (u.bloqueado) { <span class="st err"><i></i>BLOQUEADO hasta {{ fmtHora(u.bloqueadoHasta) }}</span> }
+                @else { <span class="st ok"><i></i>ACTIVO</span> }
+                @if (u.debeCambiar) { <small>Contraseña temporal (debe cambiarla)</small> }
+                @else if (u.intentosFallidos > 0 && !u.bloqueado) { <small>{{ u.intentosFallidos }} intento(s) fallido(s)</small> }
+              </div></td>
+              <td class="muted nowrap" data-l="Último acceso">{{ fmtFecha(u.ultimoAcceso) }}</td>
+              <td class="muted" data-l="Alta"><div>{{ fmtFecha(u.fechaAlta) }}@if (u.creadoPor) {<small>por {{ u.creadoPor }}</small>}</div></td>
+              <td data-l="Acciones">
+                @if (puedeTocar(u)) {
+                  <div class="acciones-fila">
+                    <button type="button" class="btn btn-xs btn-ghost" (click)="editar(u)">Editar</button>
+                    @if (!esYo(u)) { <button type="button" class="btn btn-xs btn-ghost" (click)="pedir('restablecer', u)">Restablecer contraseña</button> }
+                    @if (u.bloqueado) { <button type="button" class="btn btn-xs btn-secondary" (click)="pedir('desbloquear', u)">Desbloquear</button> }
+                    @if (puedeBloquear(u)) {
+                      <button type="button" class="btn btn-xs btn-ghost" (click)="pedir('cerrar', u)">Cerrar sesiones</button>
+                      @if (u.activo) { <button type="button" class="btn btn-xs btn-danger-outline" (click)="pedir('desactivar', u)">Bloquear acceso</button> }
+                      @else { <button type="button" class="btn btn-xs btn-outline" (click)="pedir('activar', u)">Activar</button> }
+                    }
+                  </div>
+                } @else {
+                  <span class="muted small">Solo root</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            @if (!cargando()) { <tr class="empty"><td colspan="7">No hay usuarios con esos filtros.</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Qué puede hacer cada rol</h2></div>
+    <div class="card-body roles">
+      <div><b>Root</b><span class="muted">Está arriba de todos: crea administradores, prende el mantenimiento y entra aunque esté activo. Nadie más lo puede cambiar.</span></div>
+      @for (r of ROLES(); track r.valor) { <div><b>{{ r.texto }}</b><span class="muted">{{ r.desc }}</span></div> }
+      <div><b>Páginas</b><span class="muted">Además del rol, cada usuario solo ve las páginas que le marques. Si le quitas una, ni le aparece.</span></div>
+    </div>
+  </section>
+</main>
+
+@if (form(); as f) {
+  <div class="backdrop">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="f-titulo">
+      <form (ngSubmit)="guardar()" novalidate>
+        <div class="dbody">
+          <h2 id="f-titulo">{{ f.id === null ? 'Nuevo usuario' : 'Editar ' + f.usuario }}</h2>
+          @if (errorForm()) { <div class="alerta err" role="alert">{{ errorForm() }}</div> }
+          <div class="field">
+            <label for="f-usuario">Usuario</label>
+            <input id="f-usuario" name="usuario" class="input" [ngModel]="f.usuario" (ngModelChange)="campo('usuario', $event)"
+                   [disabled]="f.id !== null" required maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <span class="hint">{{ f.id === null ? '3 a 50: letras, números, punto, guion o guion bajo. No se puede cambiar después.' : 'El usuario no se puede cambiar.' }}</span>
+          </div>
+          <div class="field">
+            <label for="f-nombre">Nombre completo</label>
+            <input id="f-nombre" name="nombre" class="input" [ngModel]="f.nombre" (ngModelChange)="campo('nombre', $event)" required maxlength="100" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="f-correo">Correo (opcional)</label>
+            <input id="f-correo" name="correo" class="input" type="email" [ngModel]="f.correo" (ngModelChange)="campo('correo', $event)" maxlength="150" autocomplete="off">
+          </div>
+          @if (f.esRoot) {
+            <div class="alerta info">Root siempre tiene todas las páginas y no se puede desactivar. Aquí solo cambias su nombre y correo.</div>
+          } @else {
+            <div class="field">
+              <span class="lbl">Rol</span>
+              <div class="opciones-rol" role="radiogroup">
+                @for (r of ROLES(); track r.valor) {
+                  <label class="opcion" [class.sel]="f.rol === r.valor">
+                    <input type="radio" name="rol" [value]="r.valor" [ngModel]="f.rol" (ngModelChange)="cambiarRol($event)"
+                           [disabled]="f.id === sesion.usuario()?.id && r.valor !== f.rol">
+                    <span><b>{{ r.texto }}</b><small>{{ r.desc }}</small></span>
+                  </label>
+                }
+              </div>
+            </div>
+            <fieldset class="field paginas">
+              <legend class="lbl">Páginas que puede ver</legend>
+              <div class="chips-sel">
+                @for (p of PAGINAS; track p.valor) {
+                  <label class="check" [class.off]="paginaBloqueada(f, p)">
+                    <input type="checkbox" [name]="'pag-' + p.valor" [checked]="f.paginas.includes(p.valor)" [disabled]="paginaBloqueada(f, p)"
+                           (change)="alternarPagina(p.valor, $any($event.target).checked)">
+                    {{ p.texto }}@if (p.soloAdmin) { <small>(solo administradores)</small> }
+                  </label>
+                }
+              </div>
+            </fieldset>
+            @if (f.id !== null) { <span class="hint">Si cambias el rol o las páginas, sus sesiones abiertas se cierran.</span> }
+          }
+          @if (f.id === null) {
+            <div class="alerta info">Al guardar se genera una <strong>contraseña temporal</strong>. Dásela a la persona; al entrar deberá cambiarla.</div>
+          }
+        </div>
+        <div class="dfoot end">
+          <button type="button" class="btn btn-sm btn-ghost" (click)="form.set(null)">Cancelar</button>
+          <button type="submit" class="btn btn-sm btn-primary" [disabled]="guardando() || !f.nombre.trim() || (f.id === null && !f.usuario.trim()) || (!f.esRoot && !f.paginas.length)">
+            {{ guardando() ? 'Guardando...' : f.id === null ? 'Crear usuario' : 'Guardar cambios' }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (confirmar(); as c) {
+  <div class="backdrop">
+    <div class="dialog" [class.danger]="textoConfirmacion(c).peligro" role="alertdialog" aria-modal="true" aria-labelledby="c-titulo">
+      <div class="dbody">
+        <h2 id="c-titulo">{{ textoConfirmacion(c).titulo }}</h2>
+        <p class="dtext">{{ textoConfirmacion(c).texto }}</p>
+      </div>
+      <div class="dfoot end">
+        <button type="button" class="btn btn-sm btn-ghost" (click)="confirmar.set(null)">No</button>
+        <button type="button" [class]="'btn btn-sm ' + (textoConfirmacion(c).peligro ? 'btn-danger' : 'btn-primary')" [disabled]="guardando()" (click)="ejecutar()">
+          {{ guardando() ? 'Un momento...' : textoConfirmacion(c).boton }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (temporal(); as t) {
+  <div class="backdrop">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="t-titulo">
+      <div class="dbody">
+        <h2 id="t-titulo">{{ t.nuevo ? 'Usuario creado' : 'Contraseña restablecida' }}</h2>
+        <p class="dtext">Contraseña temporal de <strong>{{ t.usuario }}</strong>. <strong>Solo se muestra esta vez</strong>: cópiala y entrégala por un medio seguro. Al entrar deberá cambiarla.</p>
+        <div class="secreto" aria-label="Contraseña temporal">{{ t.contrasena }}</div>
+        <button type="button" class="btn btn-sm btn-secondary" (click)="copiar(t.contrasena)">{{ copiado() ? '¡Copiada!' : 'Copiar contraseña' }}</button>
+      </div>
+      <div class="dfoot end"><button type="button" class="btn btn-sm btn-primary" (click)="cerrarTemporal()">Listo, ya la copié</button></div>
+    </div>
+  </div>
+}
+
+@if (confirmarMant() !== null) {
+  <div class="backdrop">
+    <div class="dialog" [class.danger]="confirmarMant()" role="alertdialog" aria-modal="true" aria-labelledby="cm-titulo">
+      <div class="dbody">
+        <h2 id="cm-titulo">{{ confirmarMant() ? '¿Activar mantenimiento?' : '¿Apagar mantenimiento?' }}</h2>
+        <p class="dtext">{{ confirmarMant()
+          ? 'Todos menos root salen de la pantalla en unos segundos y verán el mensaje. Las cargas que ya están insertando siguen solas.'
+          : 'Todos los usuarios activos podrán volver a entrar.' }}</p>
+      </div>
+      <div class="dfoot end">
+        <button type="button" class="btn btn-sm btn-ghost" (click)="confirmarMant.set(null)">No</button>
+        <button type="button" [class]="'btn btn-sm ' + (confirmarMant() ? 'btn-danger' : 'btn-primary')" [disabled]="guardando()" (click)="cambiarMant()">
+          {{ confirmarMant() ? 'Sí, activar' : 'Sí, apagar' }}</button>
+      </div>
+    </div>
+  </div>
+}

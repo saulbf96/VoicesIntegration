@@ -43,6 +43,15 @@ public static class DependencyInjection
         services.AddScoped<IBlasterCallRepository, BlasterCallRepository>();
         services.AddScoped<ISmsRepository, SmsRepository>();
 
+        services.AddOptions<Application.Features.Usuarios.UsuariosOptions>()
+            .Bind(configuration.GetSection(Application.Features.Usuarios.UsuariosOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddScoped<Application.Abstractions.Usuarios.IUsuarioRepository, UsuarioRepository>();
+        services.AddScoped<Application.Abstractions.Configuracion.IMantenimientoRepository, MantenimientoRepository>();
+        services.AddSingleton<Application.Abstractions.Usuarios.IHasherContrasenas, Seguridad.HasherPbkdf2>();
+        services.AddScoped<Application.Abstractions.Auditoria.IAuditoria, AuditoriaRepository>();
+
         services.AddOptions<SmsOptions>()
             .Bind(configuration.GetSection(SmsOptions.SectionName))
             .ValidateDataAnnotations()

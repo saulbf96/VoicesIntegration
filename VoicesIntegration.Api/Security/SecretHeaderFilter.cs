@@ -1,4 +1,4 @@
-    using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 
@@ -28,7 +28,7 @@ internal sealed class SecretHeaderFilter(string headerName, Func<SecurityOptions
     }
 
     // Comparacion en tiempo constante
-    private static bool SecretsAreEqual(string provided, string expected)
+    internal static bool SecretsAreEqual(string provided, string expected)
     {
         if (string.IsNullOrEmpty(provided) || string.IsNullOrEmpty(expected))
             return false;
@@ -49,7 +49,4 @@ public static class SecurityEndpointExtensions
 
     public static TBuilder RequireWebhookSecret<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder
         => builder.AddEndpointFilter(new SecretHeaderFilter(WebhookSecretHeader, o => o.WebhookSecret));
-
-    public static TBuilder RequireInternalNetworkOrApiKey<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder
-        => builder.AddEndpointFilter(new InternalNetworkFilter(new SecretHeaderFilter(ApiKeyHeader, o => o.InternalApiKey)));
 }
