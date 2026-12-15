@@ -1,23 +1,32 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { LucideCheck, LucideCircle } from '@lucide/angular';
 import { reglasContrasena } from '../../compartido/reglas-contrasena';
 import { mensajeError } from '../../core/formato';
 import { SesionService } from '../../core/sesion.service';
 
 @Component({
   selector: 'app-cambiar-contrasena',
-  imports: [FormsModule],
-  styles: `.caja{max-width:520px;width:100%;margin:0 auto}
-    .reglas{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px}
-    .reglas li{color:var(--muted)}.reglas li.ok{color:var(--ok)}
-    .reglas li::before{content:'○ '}.reglas li.ok::before{content:'✓ '}`,
+  imports: [FormsModule, LucideCheck, LucideCircle],
+  styles: `
+    .caja { max-width: 520px; width: 100%; }
+    .caja form { display: flex; flex-direction: column; gap: 16px; }
+    .ver { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+    .ver input { accent-color: var(--c-primario); width: 16px; height: 16px; margin: 0; }
+    .reglas { margin: 0; padding: 12px 14px; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px;
+      background: var(--c-fondo); border-radius: var(--radio); }
+    .reglas li { display: flex; align-items: center; gap: 8px; color: var(--c-texto-2); }
+    .reglas li.ok { color: var(--c-ok); }
+    .reglas svg { flex: none; }
+    .botones { display: flex; flex-wrap: wrap; gap: 8px; }
+    @media (max-width: 520px) { .botones .btn { flex: 1 1 auto; } }`,
   template: `
-    <div class="page-head"><div class="wrap">
-      <h1>Cambiar mi contraseña</h1>
-      <p>Al cambiarla se cierran tus otras sesiones abiertas.</p>
-    </div></div>
-    <main class="wrap">
+    <div class="pagina">
+      <header class="encabezado"><div>
+        <h1>Cambiar mi contraseña</h1>
+        <p>Al cambiarla se cierran tus otras sesiones abiertas.</p>
+      </div></header>
       <section class="card caja">
         <div class="card-body">
           @if (sesion.usuario()?.debeCambiar) {
@@ -27,7 +36,7 @@ import { SesionService } from '../../core/sesion.service';
           @if (error()) { <div class="alerta err" role="alert">{{ error() }}</div> }
           @if (listo()) { <div class="alerta ok" role="status">Contraseña cambiada.</div> }
 
-          <form class="stack" (ngSubmit)="guardar()" novalidate>
+          <form (ngSubmit)="guardar()" novalidate>
             <div class="field">
               <label for="actual">{{ sesion.usuario()?.debeCambiar ? 'Contraseña temporal' : 'Contraseña actual' }}</label>
               <input id="actual" name="actual" class="input" type="password" [(ngModel)]="actual" required maxlength="128" autocomplete="current-password">
@@ -42,21 +51,23 @@ import { SesionService } from '../../core/sesion.service';
               <input id="confirmar" name="confirmar" class="input" [type]="ver() ? 'text' : 'password'" [ngModel]="confirmar()" (ngModelChange)="confirmar.set($event)"
                      required maxlength="128" autocomplete="new-password">
             </div>
-            <label class="row small"><input type="checkbox" [checked]="ver()" (change)="ver.set(!ver())"> Mostrar contraseñas</label>
-            <ul class="reglas" aria-label="Requisitos">
-              @for (r of reglas(); track r.texto) { <li [class.ok]="r.ok">{{ r.texto }}</li> }
-              <li [class.ok]="coinciden()">Las dos contraseñas nuevas coinciden</li>
+            <label class="ver"><input type="checkbox" [checked]="ver()" (change)="ver.set(!ver())">Mostrar contraseñas</label>
+            <ul class="reglas" aria-label="Requisitos de la contraseña">
+              @for (r of reglas(); track r.texto) {
+                <li [class.ok]="r.ok">@if (r.ok) { <svg lucideCheck [size]="16" aria-hidden="true"></svg> } @else { <svg lucideCircle [size]="16" aria-hidden="true"></svg> }{{ r.texto }}<span class="sr-only">{{ r.ok ? ': cumple' : ': falta' }}</span></li>
+              }
+              <li [class.ok]="coinciden()">@if (coinciden()) { <svg lucideCheck [size]="16" aria-hidden="true"></svg> } @else { <svg lucideCircle [size]="16" aria-hidden="true"></svg> }Las dos contraseñas nuevas coinciden</li>
             </ul>
-            <div class="row">
-              <button type="submit" class="btn btn-primary" [disabled]="enviando() || !valida() || !actual">Guardar contraseña</button>
+            <div class="botones">
+              <button type="submit" class="btn btn-primary" [disabled]="enviando() || !valida() || !actual">{{ enviando() ? 'Guardando…' : 'Guardar contraseña' }}</button>
               @if (!sesion.usuario()?.debeCambiar) {
-                <button type="button" class="btn btn-ghost" (click)="router.navigateByUrl(sesion.inicio())">Cancelar</button>
+                <button type="button" class="btn btn-outline" (click)="router.navigateByUrl(sesion.inicio())">Cancelar</button>
               }
             </div>
           </form>
         </div>
       </section>
-    </main>
+    </div>
   `,
 })
 export class CambiarContrasenaPage {

@@ -95,6 +95,11 @@ public static class DependencyInjection
         services.AddOptions<AlertasOptions>().Bind(configuration.GetSection(AlertasOptions.Seccion));
         services.AddHostedService<AlertasWorker>();
 
+        // Resumen diario (dbo.ResumenDiarioVoices): mismo horario de operación que las alertas
+        services.AddOptions<Application.Abstractions.Resumen.HorarioOperacionOptions>().Bind(configuration.GetSection(AlertasOptions.Seccion));
+        services.AddScoped<Application.Abstractions.Resumen.IResumenDiarioRepository, ResumenDiarioRepository>();
+        services.AddHostedService<Resumen.ResumenDiarioWorker>();
+
         services.AddOptions<LimpiezaLogsOptions>().Bind(configuration.GetSection("Logging"));
         services.AddHostedService<LimpiezaLogsWorker>();
 

@@ -1,258 +1,207 @@
-<div class="page-head">
-  <div class="wrap">
-    <h1>Recuperar llamadas y mensajes de Voices</h1>
-    <p>Sube el reporte de Voices del día que falló. Solo se agrega lo que falta.</p>
-  </div>
-</div>
+<div class="pagina">
+  <header class="encabezado">
+    <div>
+      <h1>Recuperación</h1>
+    </div>
+    @if (sesion.puedeOperar()) {
+      <button type="button" class="btn btn-primary" (click)="abrirAsistente()" [disabled]="!puedeSubir()"
+              [attr.title]="puedeSubir() ? null : 'Recuperación en mantenimiento'">
+        <svg lucideUpload aria-hidden="true"></svg>Cargar reporte
+      </button>
+    }
+  </header>
 
-<main class="wrap">
   @if (mant().activo) {
     <div class="alerta warn" role="status"><strong>Recuperación en mantenimiento</strong><span>{{ mant().mensaje }}</span>
-      <span class="nota">Las llamadas y mensajes que manda Voices se siguen guardando normal.</span></div>
+      <span>Las llamadas y mensajes que manda Voices se siguen guardando normal.</span></div>
   }
   @if (!sesion.puedeOperar()) {
-    <div class="alerta info" role="status">Tu usuario es de <strong>consulta</strong>: puedes ver el historial y revisar días, pero no subir ni insertar.</div>
+    <div class="alerta info" role="status"><span>Tu usuario es de <strong>consulta</strong>: puedes ver las cargas y los días con faltantes, pero no subir ni insertar.</span></div>
+  }
+  @if (aviso(); as a) {
+    <div class="alerta info aviso-cerrable" role="status">
+      <span><strong>{{ a.titulo }}.</strong> {{ a.texto }}</span>
+      <button type="button" class="icon-btn" (click)="aviso.set(null)" aria-label="Cerrar aviso"><svg lucideX aria-hidden="true"></svg></button>
+    </div>
   }
 
-  <div class="cols">
-    <section class="card col-1">
-      <div class="card-head"><span class="step">1</span><h2>Verificar registros faltantes del día</h2></div>
-      <div class="card-body">
-        <p class="muted m0">Compara las llamadas y SMS guardados contra lo registrado en Voices.</p>
-        <div class="field">
-          <label for="dia">Día</label>
-          <div class="row">
-            <input id="dia" class="input grow fecha" type="date" [(ngModel)]="dia" [max]="ayer()" (ngModelChange)="resultadoDia.set(null)">
-            <button type="button" class="btn btn-outline" (click)="revisarDia()" [disabled]="revisando()">{{ revisando() ? 'Revisando...' : 'Revisar día' }}</button>
-          </div>
-        </div>
-        @if (resultadoDia(); as r) {
-          <div class="msg" aria-live="polite">
-            <div [class]="'msg ' + r.titulo.clase">{{ r.titulo.texto }}</div>
-            @if (r.detalle.length) {
-              <ul>@for (d of r.detalle; track $index) { <li [class.mal]="d.mal">{{ d.texto }}</li> }</ul>
-            }
-            @if (r.hora) { <div class="nota">Revisado a las {{ r.hora }}</div> }
-          </div>
-        }
-      </div>
-    </section>
-
-    @if (sesion.puedeOperar()) {
-      <section class="card col-2">
-        <div class="card-head"><span class="step">2</span><h2>Cargar reporte de Voices para recuperar faltantes</h2></div>
-        <div class="card-body">
-          <div class="row-between">
-            <p class="muted m0">Reporte de Voices de máximo 7 días (.csv o .zip). Lo de hoy se omite: lo guarda el webhook.</p>
-            <div class="seg" role="group" aria-label="Tipo de reporte">
-              <button type="button" [attr.aria-pressed]="tipoUpload() === 'blaster'" (click)="tipoUpload.set('blaster')">Llamadas (Blaster)</button>
-              <button type="button" [attr.aria-pressed]="tipoUpload() === 'sms'" (click)="tipoUpload.set('sms')">SMS</button>
-            </div>
-          </div>
-          <label class="drop" for="archivo" [class.over]="sobre()"
-                 (dragenter)="arrastrando($event, true)" (dragover)="arrastrando($event, true)" (dragleave)="arrastrando($event, false)" (drop)="soltar($event)">
-            <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15l3-3 3 3"/></svg></span>
-            <span class="stack gap2">
-              @if (archivo(); as f) {
-                <strong>{{ f.name }} · {{ (f.size / 1048576).toFixed(1) }} MB</strong>
-              } @else {
-                <strong>Arrastra aquí el reporte o <u>selecciona un archivo</u></strong>
-              }
-              <span class="muted small">CSV o ZIP · reporte de {{ tipoUpload() === 'sms' ? 'SMS' : 'llamadas' }} · máximo 7 días</span>
-            </span>
-            <input #inputArchivo id="archivo" type="file" accept=".csv,.zip" (change)="elegir($event)">
-          </label>
-          @if (msgSubida(); as m) { <p [class]="'msg ' + m.clase" aria-live="polite">{{ m.texto }}</p> }
-          <div class="acciones">
-            <button type="button" class="btn btn-primary" (click)="subir(inputArchivo)" [disabled]="mant().activo || subiendo()">Subir y revisar</button>
-          </div>
-        </div>
-      </section>
-    }
-  </div>
-
-  @if (job(); as j) {
-    <section class="card" id="job-card">
-      <div class="card-head between">
+  <!-- Carga activa (o la que se abrió desde la tabla) -->
+  @if (carga.job(); as j) {
+    <section class="card activa" id="carga-activa" aria-labelledby="activa-titulo">
+      <div class="activa-cab">
         <div class="row">
-          <h2>Carga en proceso</h2>
-          <span [class]="'tag ' + tagJob(j)">{{ st(j.estado)[1] }}</span>
+          <h2 id="activa-titulo">{{ enInsercion(j) || j.estado === 'SUBIDO' || j.estado === 'LEYENDO' ? 'Carga en proceso' : 'Detalle de la carga' }}</h2>
+          <span [class]="'pildora ' + estado(j.estado).clase">{{ estado(j.estado).texto }}</span>
         </div>
-        <div class="row">
-          <span class="muted small job-meta">{{ TIPO[j.tipo] || j.tipo }} · {{ j.archivo }} · Subido {{ fmtFecha(j.subido) }}@if (j.usuario) { · por {{ j.usuario }}}</span>
-          @if (sesion.puedeOperar() && puedeCancelar(j)) {
-            <button type="button" class="btn btn-sm btn-danger-outline" (click)="pedirCancelar()">{{ enInsercion(j) ? 'Detener inserción' : 'Cancelar carga' }}</button>
-          }
-        </div>
+        <button type="button" class="icon-btn" (click)="carga.cerrar()" aria-label="Ocultar detalle"><svg lucideX aria-hidden="true"></svg></button>
       </div>
-      <div class="card-body">
-        <div class="stack">
+      <p class="meta">{{ TIPO[j.tipo] }} · <span class="archivo">{{ j.archivo }}</span> · subido {{ fmtFecha(j.subido) }}@if (j.usuario) { por {{ j.usuario }}}</p>
+
+      @if (enInsercion(j) || j.estado === 'TERMINADO' || j.estado === 'DETENIDO') {
+        <div class="avance">
           <div class="row-between">
             @if (bloques(j); as bl) {
-              <span><strong>Bloque {{ fmt(bl.hechos) }}</strong> de {{ fmt(bl.total) }} registros insertados</span>
+              <span>Bloque <strong>{{ fmt(bl.hechos) }}</strong> de {{ fmt(bl.total) }}</span>
             } @else {
               <span><strong>{{ fmt(j.insertadas) }}</strong> de {{ j.faltaban == null ? '—' : fmt(j.faltaban) }} registros insertados</span>
             }
-            <b class="pct">{{ pctJob(j) }}%</b>
+            <span class="pct">{{ pctJob(j) }}%</span>
           </div>
-          <div class="progress" role="progressbar" aria-label="Avance de inserción" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pctJob(j)">
+          <div class="progress" role="progressbar" aria-label="Avance de la inserción" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pctJob(j)">
             <div [style.width.%]="pctJob(j)"></div>
           </div>
         </div>
-        <div class="kpis">
-          <div class="kpi"><span>Leídas</span><b>{{ fmt(j.leidas) }}</b></div>
-          <div class="kpi"><span>Faltaban</span><b>{{ j.faltaban == null ? '—' : fmt(j.faltaban) }}</b></div>
-          <div class="kpi hl"><span>Insertadas</span><b>{{ j.insertadas == null ? '—' : fmt(j.insertadas) }}</b></div>
-          @if ((j.omitidas ?? 0) > 0) { <div class="kpi"><span>Omitidas por ser de hoy</span><b>{{ fmt(j.omitidas) }}</b></div> }
-          <div class="kpi"><span>Fechas del archivo</span>
-            <div class="dates">@if (j.fechaMin) { {{ fmtFecha(j.fechaMin).replace(' · ', ', ') }} →<br>{{ fmtFecha(j.fechaMax).replace(' · ', ', ') }} } @else { — }</div>
+      }
+
+      <dl class="kpis">
+        <div><dt>Día del reporte</dt><dd>{{ diaReporte(j) }}</dd></div>
+        <div><dt>Leídas</dt><dd>{{ fmt(j.leidas) }}</dd></div>
+        <div><dt>Faltaban</dt><dd>{{ j.faltaban == null ? '—' : fmt(j.faltaban) }}</dd></div>
+        <div><dt>Insertadas</dt><dd class="hl">{{ j.insertadas == null ? '—' : fmt(j.insertadas) }}</dd></div>
+        @if ((j.omitidas ?? 0) > 0) { <div><dt>Omitidas por ser de hoy</dt><dd>{{ fmt(j.omitidas) }}</dd></div> }
+      </dl>
+
+      <div class="activa-pie">
+        <p [class]="'msg ' + (mensajeJob(j).clase === 'error' ? 'err' : mensajeJob(j).clase === 'aviso' ? 'warn' : mensajeJob(j).clase)">{{ mensajeJob(j).texto }}</p>
+        @if (sesion.puedeOperar()) {
+          <div class="row">
+            @if (carga.puedeCancelar(j)) {
+              <button type="button" class="btn btn-sm btn-danger-outline" (click)="cancelar()">{{ enInsercion(j) ? 'Detener inserción' : 'Cancelar carga' }}</button>
+            }
+            @if (puedeInsertar(j)) {
+              <button type="button" class="btn btn-sm btn-primary" (click)="insertar()" [disabled]="!puedeSubir()">{{ textoInsertar(j) }}</button>
+            }
           </div>
-        </div>
-        <div class="row-between">
-          <p [class]="'msg ' + mensajeJob(j).clase">{{ mensajeJob(j).texto }}</p>
-          @if (sesion.puedeOperar() && puedeInsertar(j)) {
-            <button type="button" class="btn btn-primary" (click)="pedirInsertar()" [disabled]="mant().activo"
-                    [attr.title]="mant().activo ? 'Recuperación en mantenimiento' : null">{{ textoInsertar(j) }}</button>
-          }
-        </div>
+        }
       </div>
     </section>
   }
 
-  <section class="card">
-    <div class="card-head between">
-      <h2>Historial de cargas</h2>
-      <div class="row">
-        @if (actualizadoA()) { <span class="muted xsmall" aria-live="polite">Actualizado a las {{ actualizadoA() }}</span> }
-        <button type="button" class="btn btn-sm btn-ghost" (click)="actualizar()" [disabled]="actualizando()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-          {{ actualizando() ? 'Actualizando...' : 'Actualizar' }}
-        </button>
-      </div>
-    </div>
-    <div class="filters" role="search" aria-label="Filtrar historial">
-      <div class="field"><label for="f-dia">Día de carga</label>
-        <input id="f-dia" class="input" type="date" [max]="hoy()" [ngModel]="F().dia" (ngModelChange)="filtrar({ dia: $event || '' })"></div>
-      <div class="field"><span class="lbl">Tipo</span>
-        <div class="seg neutral" role="group" aria-label="Filtrar por tipo">
-          <button type="button" [attr.aria-pressed]="F().tipo === 'all'" (click)="filtrar({ tipo: 'all' })">Todos</button>
-          <button type="button" [attr.aria-pressed]="F().tipo === 'blaster'" (click)="filtrar({ tipo: 'blaster' })">Llamadas</button>
-          <button type="button" [attr.aria-pressed]="F().tipo === 'sms'" (click)="filtrar({ tipo: 'sms' })">SMS</button>
+  <mat-tab-group class="pestanas" [selectedIndex]="pestana()" (selectedIndexChange)="pestana.set($event)" animationDuration="0ms" mat-stretch-tabs="false" mat-align-tabs="start">
+    <!-- ================= Cargas ================= -->
+    <mat-tab label="Cargas">
+      <section class="card tabla-card" aria-label="Cargas">
+        <div class="filtros denso" role="search" aria-label="Filtrar cargas">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-tipo">
+            <mat-label>Tipo</mat-label>
+            <mat-select [value]="F().tipo" (valueChange)="filtrar({ tipo: $event })">
+              <mat-option value="all">Todos</mat-option>
+              <mat-option value="blaster">Llamadas</mat-option>
+              <mat-option value="sms">SMS</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-estado">
+            <mat-label>Estado</mat-label>
+            <mat-select [value]="F().estado" (valueChange)="filtrar({ estado: $event })">
+              <mat-option value="all">Todos</mat-option>
+              <mat-option value="proceso">En proceso</mat-option>
+              <mat-option value="revisado">Revisado (falta insertar)</mat-option>
+              <mat-option value="detenido">Detenido</mat-option>
+              <mat-option value="terminado">Terminado</mat-option>
+              <mat-option value="error">Error</mat-option>
+              <mat-option value="cancelado">Cancelado</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-fechas">
+            <mat-label>Fecha de carga</mat-label>
+            <mat-date-range-input [rangePicker]="rangoCarga" [max]="hoy">
+              <input matStartDate placeholder="dd/mm/aaaa" [value]="F().desde" (dateChange)="F.update(f => ({ ...f, desde: $event.value })); cambioRango()" aria-label="Desde">
+              <input matEndDate placeholder="dd/mm/aaaa" [value]="F().hasta" (dateChange)="F.update(f => ({ ...f, hasta: $event.value })); cambioRango()" aria-label="Hasta">
+            </mat-date-range-input>
+            <mat-datepicker-toggle matIconSuffix [for]="rangoCarga" aria-label="Abrir calendario"></mat-datepicker-toggle>
+            <mat-date-range-picker #rangoCarga></mat-date-range-picker>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-buscar">
+            <mat-label>Buscar archivo</mat-label>
+            <svg lucideSearch matPrefix class="prefijo" aria-hidden="true"></svg>
+            <input matInput type="search" [value]="F().q" (input)="buscar($any($event.target).value)" placeholder="Ej. unificado-blaster-6af13ef9">
+          </mat-form-field>
+          <div class="filtros-acciones">
+            @if (hayFiltros()) { <button type="button" class="btn btn-texto btn-sm" (click)="limpiarFiltros()">Limpiar filtros</button> }
+            <button type="button" class="btn btn-outline btn-sm" (click)="actualizar()" [disabled]="actualizando()">
+              <svg lucideRefreshCw aria-hidden="true" [class.girando]="actualizando()"></svg>Actualizar
+            </button>
+          </div>
         </div>
-      </div>
-      <div class="field"><label for="f-estado">Estado</label>
-        <select id="f-estado" class="input" [ngModel]="F().estado" (ngModelChange)="filtrar({ estado: $event })">
-          <option value="all">Todos</option>
-          <option value="proceso">En proceso</option>
-          <option value="revisado">Revisado (falta insertar)</option>
-          <option value="detenido">Detenido</option>
-          <option value="terminado">Terminado</option>
-          <option value="error">Error</option>
-          <option value="cancelado">Cancelado</option>
-        </select>
-      </div>
-      <div class="field grow"><label for="f-q">Buscar archivo</label>
-        <input id="f-q" class="input" type="search" placeholder="Ej. unificado-blaster-6af13ef9" [ngModel]="F().q" (ngModelChange)="buscar($event)">
-      </div>
-      <button type="button" class="link-btn" (click)="limpiarFiltros()">Limpiar filtros</button>
-    </div>
-    <div class="table-wrap">
-      <table class="responsive historial">
-        <thead><tr><th>Subido</th><th>Archivo</th><th>Estado</th><th class="num">Leídas</th><th class="num">Faltaban</th><th class="num">Insertadas</th><th>Mensaje</th></tr></thead>
-        <tbody>
-          @if (errorHistorial()) {
-            <tr class="empty"><td colspan="7" class="err-txt">{{ errorHistorial() }}</td></tr>
-          } @else {
-            @for (r of historial(); track r.id) {
-              <tr class="clic" title="Ver detalle" (click)="verDetalle(r)">
-                <td class="muted nowrap" data-l="Subido">{{ fmtFecha(r.subido) }}@if (r.usuario) {<small>{{ r.usuario }}</small>}</td>
-                <td data-l="Archivo"><div><span class="fw5">{{ TIPO[r.tipo] || r.tipo }}</span><small [attr.title]="r.archivo">{{ nombreCorto(r.archivo) }}</small></div></td>
-                <td data-l="Estado"><span [class]="'st ' + st(r.estado)[0]"><i></i>{{ st(r.estado)[1] }}</span></td>
-                <td class="num" data-l="Leídas">{{ fmt(r.leidas) }}</td>
-                <td class="num" data-l="Faltaban">{{ r.faltaban == null ? '—' : fmt(r.faltaban) }}</td>
-                <td class="num fw5" data-l="Insertadas">{{ r.insertadas == null ? '—' : fmt(r.insertadas) }}</td>
-                <td class="muted" data-l="Mensaje"><div>{{ r.mensaje }}
-                  @if (sesion.puedeOperar() && puedeInsertarFila(r)) { <span class="fw5 enlace"> Insertar faltantes</span> }
-                  @if (sesion.puedeOperar() && r.estado === 'ERROR') { <a href="#archivo" class="fw5" (click)="$event.stopPropagation()"> Volver a subir</a> }
-                </div></td>
-              </tr>
-            } @empty {
-              <tr class="empty"><td colspan="7">No hay cargas que coincidan con los filtros. <button type="button" class="link-btn" (click)="limpiarFiltros()">Limpiar filtros</button></td></tr>
-            }
-          }
-        </tbody>
-      </table>
-    </div>
-    <div class="pager">
-      <div class="left">
-        <label for="per-page">Filas por página</label>
-        <select id="per-page" [ngModel]="F().size" (ngModelChange)="filtrar({ size: +$event })">
-          <option [ngValue]="5">5</option><option [ngValue]="10">10</option><option [ngValue]="20">20</option>
-        </select>
-        <span>Mostrando {{ rango().desde }}–{{ rango().hasta }} de {{ fmt(total()) }}</span>
-      </div>
-      <nav class="pages" aria-label="Paginación del historial">
-        <button type="button" aria-label="Página anterior" [disabled]="F().page <= 1" (click)="filtrar({ page: F().page - 1 })">‹</button>
-        @for (p of listaPaginas(); track $index) {
-          @if (p === null) { <span class="gap">…</span> }
-          @else { <button type="button" [attr.aria-current]="p === F().page ? 'page' : null" (click)="filtrar({ page: p })">{{ p }}</button> }
-        }
-        <button type="button" aria-label="Página siguiente" [disabled]="F().page >= paginasTotal()" (click)="filtrar({ page: F().page + 1 })">›</button>
-      </nav>
-    </div>
-  </section>
-</main>
 
-@if (paso(); as p) {
-  <div class="backdrop" (click)="$event.target === $event.currentTarget && p !== 'running' && paso.set(null)">
-    <div class="dialog" role="dialog" aria-modal="true" [class.danger]="p === 'confirm'">
-      @switch (p) {
-        @case ('running') {
-          <div class="dbody center">
-            <div class="spinner" aria-hidden="true"></div>
-            <h2>{{ dlg().titulo }}</h2>
-            <p class="muted m0">{{ dlg().archivo }}</p>
-            <div class="stack ancho">
-              <div class="row-between"><span><strong>{{ fmt(dlg().hechos) }}{{ dlg().unidad }}</strong> de {{ dlg().total ? fmt(dlg().total) + dlg().unidad : '—' }}</span><b class="pct">{{ pctDlg() }}%</b></div>
-              <div class="progress"><div [style.width.%]="pctDlg()"></div></div>
-            </div>
-            <p class="muted small m0">Puedes dejar esta página abierta; el avance se actualiza solo.</p>
+        <div class="table-wrap">
+          <table class="responsive cargas">
+            <thead>
+              <tr>
+                <th scope="col">Día del reporte</th><th scope="col">Tipo</th><th scope="col">Estado</th>
+                <th scope="col" class="num">Leídas</th><th scope="col" class="num">Faltaban</th><th scope="col" class="num">Insertadas</th>
+                <th scope="col">Subido por</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (errorHistorial()) {
+                <tr class="empty"><td colspan="7" class="err-txt" role="alert">{{ errorHistorial() }}</td></tr>
+              } @else if (cargandoHistorial()) {
+                <tr class="empty"><td colspan="7">Cargando…</td></tr>
+              } @else {
+                @for (r of historial(); track r.id) {
+                  @let linea = lineaFila(r);
+                  <tr class="clic fila" [class.con-linea]="linea" tabindex="0" (click)="verDetalle(r)" (keydown.enter)="verDetalle(r)"
+                      [attr.aria-label]="'Ver detalle de ' + r.archivo">
+                    <td data-l="Día del reporte"><div class="celda"><span class="fw5">{{ diaReporte(r) }}</span><small [attr.title]="r.archivo">{{ nombreCorto(r.archivo) }}</small></div></td>
+                    <td data-l="Tipo">{{ TIPO[r.tipo] }}</td>
+                    <td data-l="Estado"><span [class]="'pildora ' + estado(r.estado).clase">{{ estado(r.estado).texto }}</span></td>
+                    <td class="num" data-l="Leídas">{{ fmt(r.leidas) }}</td>
+                    <td class="num" data-l="Faltaban">{{ r.faltaban == null ? '—' : fmt(r.faltaban) }}</td>
+                    <td class="num fw5" data-l="Insertadas">{{ r.insertadas == null ? '—' : fmt(r.insertadas) }}</td>
+                    <td data-l="Subido por"><div class="celda"><span>{{ r.usuario || '—' }}</span><small>{{ fmtFecha(r.subido) }}</small></div></td>
+                  </tr>
+                  @if (linea) {
+                    <tr class="linea" [class]="'linea ' + linea.clase">
+                      <td colspan="7">
+                        <div class="linea-cont">
+                          <span>{{ linea.texto }}</span>
+                          @if (sesion.puedeOperar()) {
+                            @if (r.estado === 'ERROR' || r.estado === 'CANCELADO') {
+                              <button type="button" class="btn btn-texto btn-xs" (click)="volverASubir(r)" [disabled]="!puedeSubir()">Volver a subir</button>
+                            } @else {
+                              <button type="button" class="btn btn-texto btn-xs" (click)="verDetalle(r)">Insertar faltantes</button>
+                            }
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr class="empty"><td colspan="7">
+                    @if (hayFiltros()) { No hay cargas que coincidan con los filtros. <button type="button" class="link-btn" (click)="limpiarFiltros()">Limpiar filtros</button> }
+                    @else { Todavía no hay cargas. }
+                  </td></tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pager">
+          <div class="left">
+            <label for="por-pagina">Filas por página</label>
+            <select id="por-pagina" [ngModel]="F().size" (ngModelChange)="filtrar({ size: +$event })">
+              <option [ngValue]="10">10</option><option [ngValue]="20">20</option><option [ngValue]="50">50</option>
+            </select>
+            <span>{{ fmt(rango().desde) }}–{{ fmt(rango().hasta) }} de {{ fmt(total()) }}</span>
           </div>
-          <div class="dfoot">
-            @if (sesion.puedeOperar()) {
-              <button type="button" class="btn btn-sm btn-danger-outline" (click)="pedirCancelar()">{{ !subiendo() && enInsercion(job()) ? 'Detener inserción' : 'Cancelar carga' }}</button>
+          <nav class="pages" aria-label="Paginación de cargas">
+            <button type="button" aria-label="Página anterior" [disabled]="F().page <= 1" (click)="filtrar({ page: F().page - 1 })"><svg lucideChevronLeft [size]="16" aria-hidden="true"></svg></button>
+            @for (p of listaPaginas(); track $index) {
+              @if (p === null) { <span class="gap">…</span> }
+              @else { <button type="button" [attr.aria-current]="p === F().page ? 'page' : null" (click)="filtrar({ page: p })">{{ p }}</button> }
             }
-            <button type="button" class="btn btn-sm btn-ghost" (click)="paso.set(null)">Seguir en segundo plano</button>
-          </div>
-        }
-        @case ('confirm') {
-          <div class="dbody">
-            <h2 class="plain">{{ cancelTitulo() }}</h2>
-            <p class="dtext">{{ cancelTexto() }}</p>
-          </div>
-          <div class="dfoot end">
-            <button type="button" class="btn btn-sm btn-ghost" (click)="paso.set(subiendo() || enInsercion(job()) ? 'running' : null)">No, continuar</button>
-            <button type="button" class="btn btn-sm btn-danger" (click)="confirmarCancelar()">{{ cancelOk() }}</button>
-          </div>
-        }
-        @case ('insert') {
-          <div class="dbody">
-            <h2 class="plain">{{ job()?.faltaban ? '¿Agregar ' + fmt(job()?.faltaban) + ' ' + palabra(job()!) + '?' : '¿Completar número y texto?' }}</h2>
-            <p class="dtext">{{ job()?.tipo === 'sms' ? 'Se guardan solo los que faltan y se completa número/texto de los que ya estaban.' : 'Se guardan solo las que faltan. Puede tardar unos minutos.' }}</p>
-          </div>
-          <div class="dfoot end">
-            <button type="button" class="btn btn-sm btn-ghost" (click)="paso.set(null)">No</button>
-            <button type="button" class="btn btn-sm btn-primary" (click)="confirmarInsertar()">Sí, agregar</button>
-          </div>
-        }
-        @case ('cancelled') {
-          <div class="dbody center">
-            <h2 class="plain">{{ cancelTituloFin() }}</h2>
-            <p class="muted m0">{{ cancelMsg() }}</p>
-          </div>
-          <div class="dfoot end"><button type="button" class="btn btn-sm btn-primary" (click)="paso.set(null)">Volver al historial</button></div>
-        }
-      }
-    </div>
-  </div>
-}
+            <button type="button" aria-label="Página siguiente" [disabled]="F().page >= paginasTotal()" (click)="filtrar({ page: F().page + 1 })"><svg lucideChevronRight [size]="16" aria-hidden="true"></svg></button>
+          </nav>
+        </div>
+      </section>
+    </mat-tab>
+
+    <!-- ================= Días con faltantes (calendario mensual) ================= -->
+    <mat-tab [label]="'Días con faltantes' + (conteoMes() === null ? '' : ' (' + conteoMes() + ')')">
+      <app-dias-mes [puedeOperar]="sesion.puedeOperar()" [puedeSubir]="puedeSubir()" (conteo)="conteoMes.set($event)"
+                    (recuperar)="abrirAsistente($event.tipo, $event.fecha, $event.resumen)" />
+    </mat-tab>
+  </mat-tab-group>
+</div>

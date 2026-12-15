@@ -67,13 +67,15 @@ internal sealed class AlertasWorker(
         await RevisarArranqueAsync(stoppingToken);
 
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
+        // Al detenerse se desecha el timer: WaitForNextTickAsync devuelve false en vez de lanzar OperationCanceledException
+        using var alDetener = stoppingToken.Register(timer.Dispose);
         do
         {
             try { await RevisarAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex) { logger.LogWarning("Vigilante de alertas: {Error}", ex.Message); }
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (await timer.WaitForNextTickAsync());
     }
 
     private async Task RevisarArranqueAsync(CancellationToken ct)

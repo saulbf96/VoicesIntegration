@@ -73,7 +73,7 @@ public class RecoveryRetryTests
             return Task.CompletedTask;
         }
 
-        public Task<RecoveryPage> HistoryAsync(DateOnly? dia, string? canal, string? q, string? estado, int page, int size, CancellationToken ct) => throw new NotSupportedException();
+        public Task<RecoveryPage> HistoryAsync(DateOnly? desde, DateOnly? hasta, string? canal, string? q, string? estado, int page, int size, CancellationToken ct) => throw new NotSupportedException();
         public Task CreateAsync(Guid jobId, string fileName, long sizeBytes, string? user, string canal, CancellationToken ct) => throw new NotSupportedException();
         public Task<int> BulkLoadSmsAsync(Guid jobId, IAsyncEnumerable<SmsRecoveryRow> rows, Func<int, Task> onProgress, CancellationToken ct) => throw new NotSupportedException();
         public Task CompareSmsAsync(Guid jobId, CancellationToken ct) => throw new NotSupportedException();

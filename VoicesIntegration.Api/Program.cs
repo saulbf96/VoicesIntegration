@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
@@ -43,6 +45,20 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.PostConfigure<VoicesIntegration.Infrastructure.Monitoring.LimpiezaLogsOptions>(o => o.FilePath = logDir);
 
 builder.Services.AddAutenticacionVoices(builder.Configuration);
+builder.Services.AddMemoryCache();
+
+// IP real del cliente detras de IIS o de un proxy: solo se cree el X-Forwarded-For si viene de un proxy conocido
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 1;
+    o.KnownProxies.Clear();
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Add(IPAddress.Loopback);
+    o.KnownProxies.Add(IPAddress.IPv6Loopback);
+    foreach (var p in builder.Configuration.GetSection("Security:ProxiesConocidos").Get<string[]>() ?? [])
+        if (IPAddress.TryParse(p, out var ip)) o.KnownProxies.Add(ip);
+});
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -66,6 +82,7 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseCabecerasSeguridad();
 app.UseExceptionHandler();
 
@@ -125,6 +142,7 @@ app.MapWebhookEndpoints();
 app.MapBlasterEndpoints();
 app.MapReportEndpoints();
 app.MapRecoveryEndpoints();
+app.MapResumenEndpoints();
 app.MapDiagnosticoEndpoints();
 app.MapPantalla();
 

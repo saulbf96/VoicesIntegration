@@ -23,16 +23,3 @@ export class EstadoService {
     return s;
   }
 }
-
-// Modo claro / oscuro (se guarda en el navegador)
-@Injectable({ providedIn: 'root' })
-export class TemaService {
-  readonly oscuro = signal(document.documentElement.dataset['theme'] === 'dark');
-
-  alternar(): void {
-    const t = this.oscuro() ? 'light' : 'dark';
-    document.documentElement.dataset['theme'] = t;
-    this.oscuro.set(t === 'dark');
-    try { localStorage.setItem('unoTheme', t); } catch { /* modo privado */ }
-  }
-}

@@ -1,0 +1,76 @@
+.encabezado .btn svg { margin-left: -2px; }
+.aviso-cerrable { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.aviso-cerrable .icon-btn { margin: -6px -6px -6px 0; color: inherit; }
+
+/* Mantenimiento (root) */
+.mant { padding: 16px 20px; gap: 12px; }
+.mant.prendido { border-color: var(--c-error); }
+.mant h2 { font-size: 16px; }
+.mant p { margin: 6px 0 0; font-size: 13px; color: var(--c-texto-2); line-height: 1.5; }
+.mant-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.mant-form .field { flex: 1 1 320px; }
+
+/* Filtros */
+.filtros { align-items: center; }
+.filtros .f-buscar { flex: 1 1 260px; max-width: 420px; }
+.filtros .f-sel { width: 200px; }
+.prefijo { margin: 0 4px 0 10px; color: var(--c-texto-3); }
+.conteo { margin: 0 0 0 auto; font-size: 13px; color: var(--c-texto-2); }
+.rojo { color: var(--c-error); font-weight: 500; }
+
+/* Tabla */
+.usuarios td { vertical-align: middle; }
+.usuarios tr.apagado td:not(.acc) { color: var(--c-texto-2); }
+.quien { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.avatar {
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--c-seleccion); color: var(--c-primario); font-size: 12px; font-weight: 600;
+}
+.apagado .avatar { background: var(--c-neutro-bg); color: var(--c-texto-2); }
+.tu { margin-left: 6px; font-weight: 400; color: var(--c-texto-3); }
+.paginas-txt { color: var(--c-texto-2); }
+.acc { width: 56px; text-align: right; }
+.acc .nota { font-size: 12px; white-space: nowrap; }
+
+/* Cajón lateral (se pinta dentro del diálogo, pero con estos estilos) */
+.cajon-form { display: flex; flex-direction: column; height: 100%; }
+.cajon-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--c-borde); }
+.cajon-cab h2 { font-size: 18px; }
+.cajon-cuerpo { flex: 1; overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+.cajon-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--c-borde); }
+.grupo { border: 0; margin: 0; padding: 0; min-width: 0; }
+.grupo legend { padding: 0; margin-bottom: 8px; }
+.opciones-rol { display: flex; flex-direction: column; gap: 8px; }
+.opcion {
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--c-borde-fuerte); border-radius: var(--radio); background: var(--c-tarjeta);
+}
+.opcion:hover { background: var(--c-hover); }
+.opcion.sel { border-color: var(--c-primario); background: var(--c-seleccion); }
+.opcion.off { cursor: not-allowed; opacity: .55; }
+.opcion input, .check input { margin: 3px 0 0; accent-color: var(--c-primario); width: 16px; height: 16px; flex: none; }
+.opcion span, .check span { display: flex; flex-direction: column; gap: 2px; }
+.opcion b { font-weight: 500; font-size: 14px; }
+.opcion small, .check small { font-size: 12px; color: var(--c-texto-2); line-height: 1.4; }
+.checks { display: flex; flex-direction: column; gap: 10px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.check.off { cursor: not-allowed; color: var(--c-texto-2); }
+.texto-dlg { margin: 0 0 12px; color: var(--c-texto-2); line-height: 1.5; }
+.secreto + .btn { margin-top: 12px; }
+
+@media (max-width: 760px) {
+  .mant { padding: 14px 16px; }
+  .mant-form .btn { width: 100%; }
+  .filtros .f-buscar, .filtros .f-sel { width: 100%; max-width: none; flex: 1 1 100%; }
+  .conteo { margin: 0; }
+  table.responsive .celda { align-items: flex-end; }
+  table.responsive td[data-l="Usuario"] { align-items: center; }
+  table.responsive td[data-l="Usuario"]::before { content: none; }
+  table.responsive td[data-l="Usuario"] .celda { align-items: flex-start; text-align: left; }
+  table.responsive td.acc { width: auto; justify-content: flex-end; }
+  table.responsive td.acc::before { content: none; }
+  .usuarios tr { position: relative; }
+  .usuarios td.acc { position: absolute; top: 10px; right: 8px; padding: 0; }
+  .usuarios td[data-l="Usuario"] { padding-right: 40px; }
+}

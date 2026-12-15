@@ -1,18 +1,61 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-export const fmt = (n: number | null | undefined): string => Number(n ?? 0).toLocaleString('en-US');
+// Números con separador de miles (es-MX): 12,345
+export const fmt = (n: number | null | undefined): string => Number(n ?? 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
 
-export const fmtFecha = (iso: string | null | undefined): string => {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' · '
-    + d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+
+const aFecha = (x: string | Date): Date => (x instanceof Date ? x : /^\d{4}-\d{2}-\d{2}$/.test(x) ? new Date(x + 'T00:00:00') : new Date(x));
+
+// "11 dic 2026"
+export const fmtDia = (x: string | Date | null | undefined): string => {
+  if (!x) return '—';
+  const d = aFecha(x);
+  return isNaN(+d) ? '—' : `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
 };
+
+// "12:29 p. m."
+export const fmtHora12 = (x: string | Date | null | undefined): string => {
+  if (!x) return '—';
+  const d = aFecha(x);
+  if (isNaN(+d)) return '—';
+  const h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+};
+
+// "11 dic 2026 · 12:29 p. m." (nunca 12/11/26)
+export const fmtFecha = (x: string | Date | null | undefined): string => (x ? `${fmtDia(x)} · ${fmtHora12(x)}` : '—');
+
+export const diaSemana = (x: string | Date): string => DIAS[aFecha(x).getDay()];
+
+// 1 llamada insertada / 2 llamadas insertadas; 1 mensaje insertado / 2 mensajes insertados
+export const plural = (n: number | null | undefined, uno: string, varios: string): string =>
+  `${fmt(n)} ${Number(n ?? 0) === 1 ? uno : varios}`;
+
+// Pone separador de miles a los números sueltos de un texto del servidor ("57268 llamadas" → "57,268 llamadas").
+// No toca fechas, horas, IDs ni números que ya traen separador.
+export const numerosEnTexto = (t: string): string =>
+  t.replace(/(?<![\w\-\/:.,])\d{4,}(?![\w\-\/:]|[.,]\d)/g, n => fmt(+n))
+    .replace(/\bllamadas insertados\b/g, 'llamadas insertadas')
+    .replace(/\bmensajes insertadas\b/g, 'mensajes insertados');
+
+export const fmtPeso =(bytes: number): string =>
+  bytes >= 1073741824 ? `${(bytes / 1073741824).toLocaleString('es-MX', { maximumFractionDigits: 1 })} GB`
+    : bytes >= 1048576 ? `${(bytes / 1048576).toLocaleString('es-MX', { maximumFractionDigits: 1 })} MB`
+      : `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('es-MX')} KB`;
+
+// "Saúl Basilio" → "SB"
+export const iniciales = (nombre: string | null | undefined): string =>
+  (nombre ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join('') || '?';
 
 export const fmtHora = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }) : '—';
 
 export const hoyLocal = (): string => new Date().toLocaleDateString('en-CA');
+// Fecha local como AAAA-MM-DD (para la API), sin pasar por UTC
+export const isoLocal = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const ayerLocal = (): string => new Date(Date.now() - 864e5).toLocaleDateString('en-CA');
 
 export const nombreCorto = (f: string): string => (f.length > 36 ? f.slice(0, 26) + '…' + f.slice(-12) : f);
@@ -43,3 +86,18 @@ export function paginas(actual: number, total: number): (number | null)[] {
   }
   return r;
 }
+
+// "AAAA-MM-DD" o Date → "dd/mm/aaaa"
+export const fmtDma = (x: string | Date | null | undefined): string => {
+  if (!x) return '—';
+  const d = aFecha(x);
+  return isNaN(+d) ? '—' : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+};
+
+const MESES_LARGOS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+// (2026, 12) → "Diciembre 2026"
+export const nombreMes = (anio: number, mes: number): string => `${MESES_LARGOS[mes - 1]} ${anio}`;
+
+// "lunes 14/12/2026"
+const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+export const fmtDiaLargo = (x: string): string => `${DIAS_LARGOS[aFecha(x).getDay()]} ${fmtDma(x)}`;

@@ -106,3 +106,52 @@ export interface Mantenimiento {
   activo: boolean;
   mensaje: string | null;
 }
+
+// GET /api/reportes/faltantes?dias=N
+export type EstadoDia = 'COMPLETO' | 'FALTA_SUBIR' | 'FALTA_INSERTAR' | 'RECUPERANDO' | 'ESPERANDO_BANDEJA' | 'HOY';
+
+export interface CanalDia {
+  canal: Canal;
+  estado: EstadoDia;
+  guardados: number;
+  faltan: number;
+  faltanEsEstimado: boolean;
+  enVoices: number;
+  minutosSinServicio: number;
+  cortes: { desde: string; hasta: string; minutos: number; estado: EstadoDia }[];
+}
+
+export interface DiaFaltantes {
+  fecha: string;          // AAAA-MM-DD (hora de México)
+  hoy: boolean;
+  conFaltantes: boolean;
+  totalFaltan: number;
+  canales: CanalDia[];
+}
+
+export interface Faltantes {
+  generado: string;
+  bandejaPendientes: number;
+  dias: DiaFaltantes[];
+}
+
+/* ---------- Resumen diario (pestaña "Días con faltantes", tabla ResumenDiarioVoices) ---------- */
+export type TipoResumen = 'Llamadas' | 'SMS';
+export interface ResumenDia {
+  fecha: string;                 // AAAA-MM-DD
+  tipo: TipoResumen;
+  enVoices: number;
+  guardados: number;
+  faltantes: number;
+  faltantesEsEstimado: boolean;  // aún no se revisa un reporte de ese día: el número es un estimado
+  fechaCalculo: string;
+  calculadoPor: string;
+}
+export interface ResumenMes {
+  anio: number; mes: number; tipo: TipoResumen;
+  hoy: string;                   // AAAA-MM-DD (hora de México, según la API)
+  historiaDesde: string;         // antes de esta fecha no se puede recalcular
+  diasConFaltantes: number;
+  totalFaltantes: number;
+  dias: ResumenDia[];
+}

@@ -49,8 +49,10 @@
                 "input": "public"
               }
             ],
+            "inlineStyleLanguage": "scss",
             "styles": [
-              "src/styles.css"
+              "@fontsource-variable/inter/wght.css",
+              "src/styles.scss"
             ],
             "outputPath": {
               "base": "../VoicesIntegration.Api/wwwroot",
@@ -90,6 +92,12 @@
             }
           },
           "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "tsconfig.spec.json"
+          }
         },
         "serve": {
           "builder": "@angular/build:dev-server",

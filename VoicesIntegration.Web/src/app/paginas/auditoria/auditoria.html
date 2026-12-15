@@ -1,94 +1,131 @@
-<div class="page-head">
-  <div class="wrap">
-    <h1>Auditoría</h1>
-    <p>Quién entra, quién sale, qué páginas abre y qué hace: recuperaciones, usuarios y mantenimiento. Con IP, equipo y navegador.</p>
-  </div>
-</div>
+<div class="pagina">
+  <header class="encabezado">
+    <div>
+      <h1>Auditoría</h1>
+      <p>Quién entra, qué páginas abre y qué hace: recuperaciones, usuarios y mantenimiento. Con IP, equipo y navegador.</p>
+    </div>
+    <button type="button" class="btn btn-outline" (click)="exportar()" [disabled]="exportando() || !total()">
+      <svg lucideDownload aria-hidden="true"></svg>{{ exportando() ? 'Exportando…' : 'Exportar CSV' }}
+    </button>
+  </header>
 
-<main class="wrap">
-  <section class="card">
-    <div class="filters" role="search" aria-label="Filtrar auditoría">
-      <div class="field"><label for="a-desde">Desde</label>
-        <input id="a-desde" class="input" type="date" [max]="hoy()" [ngModel]="F().desde" (ngModelChange)="filtrar({ desde: $event || '' })"></div>
-      <div class="field"><label for="a-hasta">Hasta</label>
-        <input id="a-hasta" class="input" type="date" [max]="hoy()" [ngModel]="F().hasta" (ngModelChange)="filtrar({ hasta: $event || '' })"></div>
-      <div class="field"><label for="a-usuario">Usuario</label>
-        <input id="a-usuario" class="input" maxlength="50" placeholder="Ej. root" autocapitalize="none" [ngModel]="F().usuario" (ngModelChange)="escribir({ usuario: $event })"></div>
-      <div class="field"><label for="a-accion">Acción</label>
-        <select id="a-accion" class="input" [ngModel]="F().accion" (ngModelChange)="filtrar({ accion: $event })">
-          <option value="">Todas</option>
-          @for (a of acciones(); track a) { <option [value]="a">{{ accionTexto(a) }}</option> }
-        </select></div>
-      <div class="field"><label for="a-res">Resultado</label>
-        <select id="a-res" class="input" [ngModel]="F().resultado" (ngModelChange)="filtrar({ resultado: $event })">
-          <option value="">Todos</option><option value="OK">OK</option><option value="FALLO">Fallo</option><option value="NEGADO">Negado</option>
-        </select></div>
-      <div class="field grow"><label for="a-q">Buscar</label>
-        <input id="a-q" class="input" type="search" maxlength="100" placeholder="Detalle, objetivo, IP o equipo" [ngModel]="F().q" (ngModelChange)="escribir({ q: $event })"></div>
-      <div class="row">
-        <button type="button" class="link-btn" (click)="todo()">Todas las fechas</button>
-        <button type="button" class="link-btn" (click)="limpiar()">Limpiar</button>
+  @if (error()) { <div class="alerta err" role="alert">{{ error() }}</div> }
+
+  <section class="card tabla-card" aria-label="Registros de auditoría">
+    <div class="filtros denso" role="search" aria-label="Filtrar auditoría">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-fechas">
+        <mat-label>Fechas</mat-label>
+        <mat-date-range-input [rangePicker]="rangoAud" [max]="hoy">
+          <input matStartDate placeholder="dd/mm/aaaa" [value]="F().desde" (dateChange)="cambioRango({ desde: $event.value })" aria-label="Desde">
+          <input matEndDate placeholder="dd/mm/aaaa" [value]="F().hasta" (dateChange)="cambioRango({ hasta: $event.value })" aria-label="Hasta">
+        </mat-date-range-input>
+        <mat-datepicker-toggle matIconSuffix [for]="rangoAud" aria-label="Abrir calendario"></mat-datepicker-toggle>
+        <mat-date-range-picker #rangoAud></mat-date-range-picker>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-usuario">
+        <mat-label>Usuario</mat-label>
+        <input matInput maxlength="50" autocapitalize="none" spellcheck="false" [ngModel]="F().usuario" (ngModelChange)="escribir({ usuario: $event })">
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-accion">
+        <mat-label>Acción</mat-label>
+        <mat-select [value]="F().accion" (valueChange)="filtrar({ accion: $event })">
+          <mat-option value="">Todas</mat-option>
+          @for (a of accionesOrdenadas(); track a) { <mat-option [value]="a">{{ accionTexto(a) }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-res">
+        <mat-label>Resultado</mat-label>
+        <mat-select [value]="F().resultado" (valueChange)="filtrar({ resultado: $event })">
+          <mat-option value="">Todos</mat-option>
+          <mat-option value="OK">Correcto</mat-option>
+          <mat-option value="FALLO">Falló</mat-option>
+          <mat-option value="NEGADO">Negado</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-buscar">
+        <mat-label>Buscar</mat-label>
+        <svg lucideSearch matPrefix class="prefijo" aria-hidden="true"></svg>
+        <input matInput type="search" maxlength="100" placeholder="Detalle, objetivo, IP o equipo" [ngModel]="F().q" (ngModelChange)="escribir({ q: $event })">
+      </mat-form-field>
+      <div class="filtros-acciones">
+        <button type="button" class="btn btn-sm btn-outline chip-root" [attr.aria-pressed]="soloRoot()" (click)="alternarRoot()">Solo uso de root</button>
+        <button type="button" class="btn btn-texto btn-sm" (click)="todasLasFechas()">Todas las fechas</button>
+        @if (hayFiltros()) { <button type="button" class="btn btn-texto btn-sm" (click)="limpiar()">Limpiar filtros</button> }
       </div>
     </div>
-    @if (error()) { <div class="card-body"><div class="alerta err" role="alert">{{ error() }}</div></div> }
+
     <div class="table-wrap">
       <table class="responsive aud">
-        <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Sobre qué / detalle</th><th>IP / equipo</th><th>Navegador</th></tr></thead>
+        <thead>
+          <tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Sobre qué / detalle</th><th scope="col">IP / equipo</th></tr>
+        </thead>
         <tbody>
           @for (r of items(); track r.idAuditoria) {
-            <tr class="clic" (click)="detalle.set(r)" title="Ver todo">
-              <td class="nowrap muted" data-l="Fecha">{{ fmtFecha(r.fecha) }}</td>
-              <td data-l="Usuario"><span class="fw5">{{ r.usuario || '—' }}</span></td>
-              <td data-l="Acción"><div><span [class]="'st ' + resultadoClase(r.resultado)"><i></i>{{ accionTexto(r.accion) }}</span>
-                @if (r.resultado !== 'OK') { <small>{{ r.resultado }}</small> }</div></td>
-              <td data-l="Detalle"><div class="det">@if (r.objetivo) { <span class="fw5">{{ r.objetivo }}</span> }<small>{{ r.detalle }}</small></div></td>
-              <td data-l="IP / equipo"><div><span class="mono">{{ r.ip || '—' }}</span>@if (r.equipo) { <small>{{ r.equipo }}</small> }</div></td>
-              <td class="muted" data-l="Navegador">{{ navegador(r.navegador) }}</td>
+            <tr class="clic" [class.sel]="detalle()?.idAuditoria === r.idAuditoria" tabindex="0" (click)="abrir(r)" (keydown.enter)="abrir(r)"
+                [attr.aria-label]="'Ver detalle: ' + accionTexto(r.accion) + ', ' + (r.usuario || 'sin usuario')">
+              <td class="nowrap" data-l="Fecha">{{ fmtFecha(r.fecha) }}</td>
+              <td data-l="Usuario"><span><span class="fw5">{{ r.usuario || '—' }}</span>@if (esRoot(r.usuario)) { <span class="pildora aviso mini">Root</span> }</span></td>
+              <td data-l="Acción">
+                <div class="celda">
+                  <span class="accion"><span [class]="'punto ' + punto(r)" aria-hidden="true"></span>{{ accionTexto(r.accion) }}</span>
+                  @if (r.resultado !== 'OK') { <small [class]="r.resultado === 'FALLO' ? 'rojo' : 'ambar'">{{ resultadoTexto(r.resultado) }}</small> }
+                </div>
+              </td>
+              <td data-l="Detalle"><div class="celda det">@if (r.objetivo) { <span>{{ r.objetivo }}</span> }@if (r.detalle) { <small>{{ r.detalle }}</small> }@if (!r.objetivo && !r.detalle) { — }</div></td>
+              <td data-l="IP / equipo"><div class="celda"><span class="mono">{{ r.ip || '—' }}</span>@if (r.equipo) { <small>{{ r.equipo }}</small> }</div></td>
             </tr>
           } @empty {
-            <tr class="empty"><td colspan="6">{{ cargando() ? 'Cargando...' : 'No hay registros con esos filtros.' }}</td></tr>
+            <tr class="empty"><td colspan="5">
+              @if (cargando()) { Cargando… }
+              @else if (hayFiltros()) { No hay registros con esos filtros. <button type="button" class="link-btn" (click)="limpiar()">Limpiar filtros</button> }
+              @else { No hay registros de hoy. <button type="button" class="link-btn" (click)="todasLasFechas()">Ver todas las fechas</button> }
+            </td></tr>
           }
         </tbody>
       </table>
     </div>
+
     <div class="pager">
       <div class="left">
         <label for="a-size">Filas por página</label>
         <select id="a-size" [ngModel]="F().size" (ngModelChange)="filtrar({ size: +$event })">
           <option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option>
         </select>
-        <span>Mostrando {{ rango().desde }}–{{ rango().hasta }} de {{ fmt(total()) }}</span>
+        <span>{{ fmt(rango().desde) }}–{{ fmt(rango().hasta) }} de {{ fmt(total()) }}</span>
       </div>
       <nav class="pages" aria-label="Paginación de la auditoría">
-        <button type="button" aria-label="Página anterior" [disabled]="F().page <= 1" (click)="F.set({ ...F(), page: F().page - 1 }); cargar()">‹</button>
+        <button type="button" aria-label="Página anterior" [disabled]="F().page <= 1" (click)="irA(F().page - 1)"><svg lucideChevronLeft [size]="16" aria-hidden="true"></svg></button>
         @for (p of listaPaginas(); track $index) {
           @if (p === null) { <span class="gap">…</span> }
-          @else { <button type="button" [attr.aria-current]="p === F().page ? 'page' : null" (click)="F.set({ ...F(), page: p }); cargar()">{{ p }}</button> }
+          @else { <button type="button" [attr.aria-current]="p === F().page ? 'page' : null" (click)="irA(p)">{{ p }}</button> }
         }
-        <button type="button" aria-label="Página siguiente" [disabled]="F().page >= paginasTotal()" (click)="F.set({ ...F(), page: F().page + 1 }); cargar()">›</button>
+        <button type="button" aria-label="Página siguiente" [disabled]="F().page >= paginasTotal()" (click)="irA(F().page + 1)"><svg lucideChevronRight [size]="16" aria-hidden="true"></svg></button>
       </nav>
     </div>
   </section>
-</main>
+</div>
 
-@if (detalle(); as d) {
-  <div class="backdrop" (click)="$event.target === $event.currentTarget && detalle.set(null)">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-titulo">
-      <div class="dbody">
-        <h2 id="d-titulo">{{ accionTexto(d.accion) }}</h2>
-        <dl class="ficha">
-          <dt>Fecha</dt><dd>{{ fmtFecha(d.fecha) }}</dd>
-          <dt>Usuario</dt><dd>{{ d.usuario || '—' }}</dd>
-          <dt>Resultado</dt><dd><span [class]="'st ' + resultadoClase(d.resultado)"><i></i>{{ d.resultado }}</span></dd>
-          <dt>Sobre qué</dt><dd>{{ d.objetivo || '—' }}</dd>
-          <dt>Detalle</dt><dd>{{ d.detalle || '—' }}</dd>
-          <dt>IP</dt><dd class="mono">{{ d.ip || '—' }}</dd>
-          <dt>Equipo</dt><dd>{{ d.equipo || 'No se pudo saber (sin nombre en el DNS)' }}</dd>
-          <dt>Navegador</dt><dd class="ua">{{ d.navegador || '—' }}</dd>
-          <dt>Código</dt><dd class="mono">{{ d.accion }} · #{{ d.idAuditoria }}</dd>
-        </dl>
-      </div>
-      <div class="dfoot end"><button type="button" class="btn btn-sm btn-primary" (click)="detalle.set(null)">Cerrar</button></div>
+<!-- Panel lateral con el detalle -->
+<ng-template #panel>
+  @if (detalle(); as d) {
+    <div class="panel">
+      <header class="panel-cab">
+        <div>
+          <h2 id="d-titulo"><span [class]="'punto ' + punto(d)" aria-hidden="true"></span>{{ accionTexto(d.accion) }}</h2>
+          <p>{{ fmtFecha(d.fecha) }}</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="cerrarPanel()" aria-label="Cerrar"><svg lucideX aria-hidden="true"></svg></button>
+      </header>
+      <dl class="ficha">
+        <div><dt>Usuario</dt><dd>{{ d.usuario || '—' }}@if (esRoot(d.usuario)) { <span class="pildora aviso mini">Uso de root</span> }</dd></div>
+        <div><dt>Resultado</dt><dd><span [class]="'pildora ' + (d.resultado === 'OK' ? 'ok' : d.resultado === 'FALLO' ? 'error' : 'aviso')">{{ resultadoTexto(d.resultado) }}</span></dd></div>
+        <div><dt>Sobre qué</dt><dd>{{ d.objetivo || '—' }}</dd></div>
+        <div><dt>Detalle</dt><dd class="largo">{{ d.detalle || '—' }}</dd></div>
+        <div><dt>IP</dt><dd class="mono">{{ d.ip || '—' }}</dd></div>
+        <div><dt>Equipo</dt><dd>{{ d.equipo || 'No se pudo saber (sin nombre en el DNS)' }}</dd></div>
+        <div><dt>Navegador</dt><dd>{{ navegador(d.navegador) }}@if (d.navegador) { <small class="ua">{{ d.navegador }}</small> }</dd></div>
+        <div><dt>Código</dt><dd class="mono">{{ d.accion }} · #{{ d.idAuditoria }}</dd></div>
+      </dl>
     </div>
-  </div>
-}
+  }
+</ng-template>

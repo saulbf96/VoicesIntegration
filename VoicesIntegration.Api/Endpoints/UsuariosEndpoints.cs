@@ -2,6 +2,7 @@ using System.Globalization;
 using VoicesIntegration.Api.Security;
 using VoicesIntegration.Application.Abstractions.Auditoria;
 using VoicesIntegration.Application.Abstractions.Usuarios;
+using VoicesIntegration.Application.Features.Auditoria;
 using VoicesIntegration.Application.Features.Usuarios;
 using VoicesIntegration.Domain.Auditoria;
 using VoicesIntegration.Domain.Usuarios;
@@ -69,16 +70,42 @@ public static class UsuariosEndpoints
         a.MapGet("/", async (string? desde, string? hasta, string? usuario, string? accion, string? resultado, string? q, int? page, int? size,
             IAuditoria auditoria, CancellationToken ct) =>
         {
-            if (!Fecha(desde, out var d) || !Fecha(hasta, out var h))
-                return Results.Problem(statusCode: 400, title: "Fecha inválida", detail: "Usa el formato AAAA-MM-DD.");
-            if (accion is { Length: > 0 } && !AccionesAuditoria.Todas.Contains(accion))
-                return Results.Problem(statusCode: 400, title: "Acción inválida");
-            if (resultado is { Length: > 0 } and not (ResultadosAuditoria.Ok or ResultadosAuditoria.Fallo or ResultadosAuditoria.Negado))
-                return Results.Problem(statusCode: 400, title: "Resultado inválido");
-
-            var p = await auditoria.ConsultarAsync(new FiltroAuditoria(d, h, Vacio(usuario), Vacio(accion), Vacio(resultado), Vacio(q),
-                Math.Max(1, page ?? 1), size is 10 or 20 or 50 or 100 ? size.Value : 20), ct);
+            if (FiltroInvalido(desde, hasta, usuario, accion, resultado, q, out var filtro) is { } error) return error;
+            var p = await auditoria.ConsultarAsync(filtro with { Page = Math.Max(1, page ?? 1), Size = size is 10 or 20 or 50 or 100 ? size.Value : 20 }, ct);
             return Results.Ok(new { total = p.Total, items = p.Items });
+        });
+
+        // Exportar a CSV con los mismos filtros (máximo 50,000 filas, las más nuevas). La exportación queda en la auditoría.
+        a.MapGet("/csv", async (string? desde, string? hasta, string? usuario, string? accion, string? resultado, string? q,
+            HttpContext ctx, IAuditoria auditoria, CancellationToken ct) =>
+        {
+            if (FiltroInvalido(desde, hasta, usuario, accion, resultado, q, out var filtro) is { } error) return error;
+
+            var nombre = $"auditoria-{DateTime.Now:yyyyMMdd-HHmm}.csv";
+            ctx.Response.ContentType = "text/csv; charset=utf-8";
+            ctx.Response.Headers.ContentDisposition = $"attachment; filename=\"{nombre}\"";
+            ctx.Response.Headers.CacheControl = "no-store";
+
+            var filas = 0;
+            await using (var w = new StreamWriter(ctx.Response.Body, AuditoriaCsv.Utf8ConBom, bufferSize: 64 * 1024, leaveOpen: true) { NewLine = "\r\n" })
+            {
+                await w.WriteLineAsync(AuditoriaCsv.Encabezado());
+                await foreach (var r in AuditoriaCsv.LeerTodoAsync(auditoria, filtro, ct))
+                {
+                    await w.WriteLineAsync(AuditoriaCsv.Fila(r));
+                    filas++;
+                }
+            }
+
+            var detalle = string.Join(", ", new[]
+            {
+                filtro.Desde is { } fd ? $"desde {fd:yyyy-MM-dd}" : null, filtro.Hasta is { } fh ? $"hasta {fh:yyyy-MM-dd}" : null,
+                filtro.Usuario is { } fu ? $"usuario {fu}" : null, filtro.Accion is { } fa ? $"acción {fa}" : null,
+                filtro.Resultado is { } fr ? $"resultado {fr}" : null, filtro.Q is { } fq ? $"buscar \"{fq}\"" : null,
+            }.Where(x => x is not null));
+            await auditoria.RegistrarAsync(new(ctx.Actor(), AccionesAuditoria.AuditoriaExportada, ResultadosAuditoria.Ok, nombre,
+                $"{filas:N0} registros{(filas >= AuditoriaCsv.MaxFilas ? " (tope)" : "")}. Filtros: {(detalle.Length > 0 ? detalle : "ninguno")}"), CancellationToken.None);
+            return Results.Empty;
         });
 
         a.MapGet("/acciones", () => Results.Ok(AccionesAuditoria.Todas));
@@ -89,6 +116,21 @@ public static class UsuariosEndpoints
     private static string RolDe(HttpContext ctx) => ctx.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? string.Empty;
 
     private static string? Vacio(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    // Valida los filtros de la auditoría (lista y CSV). Devuelve el error 400 o null si están bien.
+    private static IResult? FiltroInvalido(string? desde, string? hasta, string? usuario, string? accion, string? resultado, string? q,
+        out FiltroAuditoria filtro)
+    {
+        filtro = new FiltroAuditoria(null, null, null, null, null, null, 1, 20);
+        if (!Fecha(desde, out var d) || !Fecha(hasta, out var h))
+            return Results.Problem(statusCode: 400, title: "Fecha inválida", detail: "Usa el formato AAAA-MM-DD.");
+        if (accion is { Length: > 0 } && !AccionesAuditoria.Todas.Contains(accion))
+            return Results.Problem(statusCode: 400, title: "Acción inválida");
+        if (resultado is { Length: > 0 } and not (ResultadosAuditoria.Ok or ResultadosAuditoria.Fallo or ResultadosAuditoria.Negado))
+            return Results.Problem(statusCode: 400, title: "Resultado inválido");
+        filtro = new FiltroAuditoria(d, h, Vacio(usuario), Vacio(accion), Vacio(resultado), Vacio(q), 1, 20);
+        return null;
+    }
 
     private static bool Fecha(string? s, out DateOnly? fecha)
     {

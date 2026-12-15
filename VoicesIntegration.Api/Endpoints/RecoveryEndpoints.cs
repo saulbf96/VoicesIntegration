@@ -85,18 +85,15 @@ public static class RecoveryEndpoints
         return app;
     }
 
-    private static readonly int[] PageSizes = [5, 10, 20];
+    private static readonly int[] PageSizes = [5, 10, 20, 50];
 
-    private static async Task<IResult> HistoryAsync(string? dia, string? tipo, string? q, string? estado, int? page, int? size,
+    // dia = un solo día de carga (como antes); desde/hasta = rango de días de carga
+    private static async Task<IResult> HistoryAsync(string? dia, string? desde, string? hasta, string? tipo, string? q, string? estado, int? page, int? size,
         IRecoveryRepository repo, CancellationToken ct)
     {
-        DateOnly? d = null;
-        if (!string.IsNullOrWhiteSpace(dia))
-        {
-            if (!DateOnly.TryParseExact(dia, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var x))
-                return Results.Problem(statusCode: 400, title: "Día inválido", detail: "Usa el formato AAAA-MM-DD.");
-            d = x;
-        }
+        if (!Dia(desde ?? dia, out var d) || !Dia(hasta, out var h))
+            return Results.Problem(statusCode: 400, title: "Día inválido", detail: "Usa el formato AAAA-MM-DD.");
+        if (d is { } a && h is { } b && b < a) (d, h) = (h, d);
 
         string? canal;
         switch (tipo?.Trim().ToLowerInvariant())
@@ -123,8 +120,17 @@ public static class RecoveryEndpoints
 
         var p = Math.Max(1, page ?? 1);
         var s = size is { } v && PageSizes.Contains(v) ? v : 10;
-        var r = await repo.HistoryAsync(d, canal, string.IsNullOrWhiteSpace(q) ? null : q.Trim(), filtroEstado, p, s, ct);
+        var r = await repo.HistoryAsync(d, h, canal, string.IsNullOrWhiteSpace(q) ? null : q.Trim(), filtroEstado, p, s, ct);
         return Results.Ok(new { total = r.Total, items = r.Items });
+    }
+
+    private static bool Dia(string? s, out DateOnly? dia)
+    {
+        dia = null;
+        if (string.IsNullOrWhiteSpace(s)) return true;
+        if (!DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var x)) return false;
+        dia = x;
+        return true;
     }
 
     // El archivo se guarda directo a disco, puede pesar varios GB

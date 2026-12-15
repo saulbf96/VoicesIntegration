@@ -15,4 +15,8 @@ public sealed class SecurityOptions
 
     // true cuando el sitio ya esta en HTTPS: las cookies solo viajan cifradas (Secure)
     public bool CookieSoloHttps { get; init; }
+
+    // IPs de los proxies en los que se confia para leer la IP real del cliente (X-Forwarded-For).
+    // Vacio = solo el mismo equipo (IIS / ARR local). Nunca se confia en el header si viene de otra IP.
+    public string[] ProxiesConocidos { get; init; } = [];
 }

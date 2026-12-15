@@ -36,6 +36,8 @@ public static class AccionesAuditoria
     public const string CorreoPrueba = "CORREO_PRUEBA";
     public const string MantenimientoActivado = "MANTENIMIENTO_ACTIVADO";
     public const string MantenimientoDesactivado = "MANTENIMIENTO_DESACTIVADO";
+    public const string AuditoriaExportada = "AUDITORIA_EXPORTADA";
+    public const string ResumenRecalculado = "RESUMEN_RECALCULADO";
 
     public static readonly IReadOnlyList<string> Todas =
     [
@@ -43,7 +45,7 @@ public static class AccionesAuditoria
         RootCreado, RootRestablecido, UsuarioCreado, UsuarioEditado, UsuarioBloqueado, UsuarioActivado, ContrasenaRestablecida,
         UsuarioDesbloqueado, SesionesCerradas,
         RecuperacionSubida, RecuperacionInsertar, RecuperacionCancelada, RecuperacionDetenida,
-        DiagnosticoBd, CorreoPrueba, MantenimientoActivado, MantenimientoDesactivado
+        DiagnosticoBd, CorreoPrueba, MantenimientoActivado, MantenimientoDesactivado, AuditoriaExportada, ResumenRecalculado
     ];
 }
 
