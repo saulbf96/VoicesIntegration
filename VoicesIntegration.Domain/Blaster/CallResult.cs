@@ -90,5 +90,10 @@ public sealed class CallResult
             isMobile,
             Text.Truncate(phoneNumber, MaxPhoneLength),
             Text.Truncate(outboundRoute, MaxShortTextLength));
+
+
+       
+
+
     }
 }

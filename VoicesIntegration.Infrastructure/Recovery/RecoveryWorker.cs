@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VoicesIntegration.Application.Abstractions.Recovery;
 using VoicesIntegration.Application.Features.Recovery;
+using VoicesIntegration.Application.Features.Resumen;
 
 namespace VoicesIntegration.Infrastructure.Recovery;
 
@@ -104,6 +105,29 @@ internal sealed class RecoveryWorker(
             cancellations.End(work.JobId);
         }
         if (!stoppingToken.IsCancellationRequested) await EnsureNotStuckAsync(work, stoppingToken);
+        if (!stoppingToken.IsCancellationRequested) await RecalcularResumenAsync(work, stoppingToken);
+    }
+
+    // Al terminar una recuperación (o al revisar un archivo al que no le falta nada) se recalcula el resumen de sus días.
+    // Si falla, la recuperación no se entera: solo queda en el log y el proceso del resumen lo reintenta después.
+    private async Task RecalcularResumenAsync(RecoveryWork work, CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var job = await scope.ServiceProvider.GetRequiredService<IRecoveryRepository>().GetAsync(work.JobId, ct);
+            if (job is null) return;
+            var termino = job.Estado == RecoveryStates.Terminado || (job.Estado == RecoveryStates.Revisado && job.Faltantes == 0);
+            if (!termino) return;
+            var dias = ResumenDiario.DiasDeCarga(job.Desde, job.Hasta);
+            if (dias.Count == 0) return;
+            await scope.ServiceProvider.GetRequiredService<ResumenDiarioService>()
+                .RecalcularAsync(dias, "SISTEMA (al terminar la carga)", ResumenDiario.TipoDeCanal(job.Canal), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning("Recuperación {JobId}: no se pudo recalcular el resumen diario: {Error}", work.JobId, ex.Message);
+        }
     }
 
     // Si la BD no dejo guardar el error, el trabajo se quedaria "en cola" para siempre

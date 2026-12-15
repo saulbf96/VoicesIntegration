@@ -1,0 +1,217 @@
+<div class="cab">
+  <h2 mat-dialog-title id="asistente-titulo">Cargar reporte de Voices</h2>
+  @if (fase() !== 'subiendo') {
+    <button type="button" class="icon-btn" (click)="cerrar()" [attr.aria-label]="fase() === 'proceso' ? 'Cerrar y seguir en segundo plano' : 'Cerrar'"><svg lucideX aria-hidden="true"></svg></button>
+  }
+</div>
+
+<mat-dialog-content>
+  @if (fase() === 'datos') {
+    <mat-stepper #stepper [linear]="true" class="pasos" aria-labelledby="asistente-titulo" animationDuration="0ms">
+      <ng-template matStepperIcon="edit"><svg lucideCheck [size]="14" [strokeWidth]="2.5" aria-hidden="true"></svg></ng-template>
+      <ng-template matStepperIcon="done"><svg lucideCheck [size]="14" [strokeWidth]="2.5" aria-hidden="true"></svg></ng-template>
+      <!-- 1. Tipo -->
+      <mat-step label="Tipo" [completed]="paso1()">
+        <p class="ayuda">¿Qué reporte vas a subir?</p>
+        <div class="opciones" role="radiogroup" aria-label="Tipo de reporte">
+          <button type="button" class="opcion" role="radio" [attr.aria-checked]="tipo() === 'blaster'" [class.sel]="tipo() === 'blaster'" (click)="elegirTipo('blaster', stepper)">
+            <span class="ico"><svg lucidePhone aria-hidden="true"></svg></span>
+            <span class="txt"><b>Llamadas (Blaster)</b><small>Reporte de llamadas de Voices</small></span>
+          </button>
+          <button type="button" class="opcion" role="radio" [attr.aria-checked]="tipo() === 'sms'" [class.sel]="tipo() === 'sms'" (click)="elegirTipo('sms', stepper)">
+            <span class="ico"><svg lucideMessageSquare aria-hidden="true"></svg></span>
+            <span class="txt"><b>SMS</b><small>Reporte de mensajes de Voices</small></span>
+          </button>
+        </div>
+        <div class="acciones">
+          <button type="button" class="btn btn-primary" matStepperNext [disabled]="!paso1()">Siguiente</button>
+        </div>
+      </mat-step>
+
+      <!-- 2. Día -->
+      <mat-step label="Día" [completed]="paso2()">
+        <p class="ayuda">Elige el día que falló. El reporte puede traer hasta 7 días: solo se agrega lo que falta.</p>
+        <div class="dias" role="radiogroup" aria-label="Día del reporte">
+          @for (t of tarjetas(); track t.fecha; let i = $index) {
+            <button type="button" role="radio" [attr.aria-checked]="dia() === t.fecha"
+                    [class]="'dia ' + t.clase" [class.sel]="dia() === t.fecha" [disabled]="!t.elegible"
+                    [attr.tabindex]="(dia() ? dia() === t.fecha : i === 1) ? 0 : -1"
+                    [attr.aria-label]="fmtDia(t.fecha) + ', ' + t.texto" (click)="elegirDia(t.fecha)" (keydown)="teclaDia($event)">
+              <span class="sem">{{ i === 0 ? 'Hoy' : diaSemana(t.fecha) }}</span>
+              <span class="num">{{ t.fecha.slice(8) }}</span>
+              <span class="mes">{{ fmtDia(t.fecha).split(' ')[1] }}</span>
+              <span class="est">{{ t.texto }}</span>
+            </button>
+          }
+        </div>
+
+        @if (!otra()) {
+          <button type="button" class="link-btn otra-fecha" (click)="abrirOtra()"><svg lucideCalendarDays aria-hidden="true"></svg>Elegir otra fecha</button>
+        } @else {
+          <div class="otra" role="group" aria-label="Elegir otra fecha">
+            <div class="otra-cab">
+              <div class="segmento" role="radiogroup" aria-label="Qué elegir">
+                <button type="button" role="radio" [attr.aria-checked]="modo() === 'dia'" [class.sel]="modo() === 'dia'" (click)="cambiarModo('dia')">Un día</button>
+                <button type="button" role="radio" [attr.aria-checked]="modo() === 'rango'" [class.sel]="modo() === 'rango'" (click)="cambiarModo('rango')">Rango de días</button>
+              </div>
+              <button type="button" class="link-btn" (click)="cerrarOtra()">Usar las tarjetas</button>
+            </div>
+            @if (modo() === 'dia') {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-fecha">
+                <mat-label>Día del reporte</mat-label>
+                <input matInput [matDatepicker]="pickerDia" [max]="ayer" placeholder="dd/mm/aaaa"
+                       [value]="fechaDe(rango()?.desde)" (dateChange)="fechaUnica($event.value)">
+                <mat-datepicker-toggle matIconSuffix [for]="pickerDia" aria-label="Abrir calendario"></mat-datepicker-toggle>
+                <mat-datepicker #pickerDia [dateClass]="claseFecha"></mat-datepicker>
+              </mat-form-field>
+            } @else {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-fecha">
+                <mat-label>Del … al … (máximo {{ MAX_DIAS_RANGO }} días)</mat-label>
+                <mat-date-range-input [rangePicker]="pickerRango" [max]="ayer">
+                  <input matStartDate placeholder="dd/mm/aaaa" aria-label="Desde" [value]="fechaDe(rango()?.desde)" (dateInput)="inicioRango($event.value)" (dateChange)="inicioRango($event.value)">
+                  <input matEndDate placeholder="dd/mm/aaaa" aria-label="Hasta" [value]="fechaDe(rango()?.hasta)" (dateInput)="finRango($event.value)" (dateChange)="finRango($event.value)">
+                </mat-date-range-input>
+                <mat-datepicker-toggle matIconSuffix [for]="pickerRango" aria-label="Abrir calendario"></mat-datepicker-toggle>
+                <mat-date-range-picker #pickerRango [dateClass]="claseFecha"></mat-date-range-picker>
+              </mat-form-field>
+            }
+            <p class="nota-otra"><span class="m" aria-hidden="true"></span>En amarillo, los días con faltantes de {{ palabraTipo() }}.</p>
+            @if (errorRango(); as e) { <p class="msg err" role="alert">{{ e }}</p> }
+            @else if (rango()?.hasta) { <p class="msg ok" role="status">Elegiste {{ textoRango(rango()!) }}.</p> }
+          </div>
+        }
+
+        <div class="acciones">
+          <button type="button" class="btn btn-outline" matStepperPrevious>Atrás</button>
+          <button type="button" class="btn btn-primary" matStepperNext [disabled]="!paso2()">Siguiente</button>
+        </div>
+      </mat-step>
+
+      <!-- 3. Reporte -->
+      <mat-step label="Reporte" [completed]="paso3()">
+        <p class="ayuda">Sube el reporte de {{ palabraTipo() }} que descargaste de Voices.</p>
+        <label class="zona" for="archivo-reporte" [class.sobre]="sobre()" [class.mal]="errorArchivo()"
+               (dragenter)="arrastrando($event, true)" (dragover)="arrastrando($event, true)" (dragleave)="arrastrando($event, false)" (drop)="soltar($event)">
+          <span class="ico"><svg lucideFileUp aria-hidden="true"></svg></span>
+          @if (archivo(); as f) {
+            <span class="txt"><b class="nombre">{{ f.name }}</b><small>{{ fmtPeso(f.size) }}</small></span>
+          } @else {
+            <span class="txt"><b>Arrastra aquí el archivo o <u>selecciónalo</u></b><small>.csv o .zip · máximo {{ maxGb }} GB</small></span>
+          }
+          <input id="archivo-reporte" type="file" accept=".csv,.zip" (change)="elegirArchivo($event)">
+        </label>
+        @if (archivo()) { <button type="button" class="link-btn quitar" (click)="quitarArchivo()">Quitar archivo</button> }
+        @if (errorArchivo(); as e) { <p class="msg err" role="alert">{{ e }}</p> }
+        <div class="acciones">
+          <button type="button" class="btn btn-outline" matStepperPrevious>Atrás</button>
+          <button type="button" class="btn btn-primary" matStepperNext [disabled]="!paso3()">Siguiente</button>
+        </div>
+      </mat-step>
+
+      <!-- 4. Confirmar -->
+      <mat-step label="Confirmar">
+        <dl class="resumen">
+          <div><dt>Tipo</dt><dd>{{ tipo() === 'sms' ? 'SMS' : 'Llamadas (Blaster)' }}</dd></div>
+          <div><dt>{{ rango() && rango()!.desde !== rango()!.hasta ? 'Días' : 'Día' }}</dt><dd>{{ dia() ? fmtDma(dia()!) : rango() ? textoRango(rango()!) : '—' }}</dd></div>
+          <div><dt>Archivo</dt><dd class="nombre">{{ archivo()?.name }} · {{ archivo() ? fmtPeso(archivo()!.size) : '' }}</dd></div>
+          <div><dt>Faltantes estimados</dt><dd>{{ estimado() }}</dd></div>
+        </dl>
+        <p class="ayuda">Primero se revisa el archivo y te decimos cuántas faltan exactamente. Nada se agrega hasta que confirmes.</p>
+        <div class="acciones">
+          <button type="button" class="btn btn-outline" matStepperPrevious>Atrás</button>
+          <button type="button" class="btn btn-primary" (click)="subir()" [disabled]="!paso1() || !paso2() || !paso3()">Subir y recuperar</button>
+        </div>
+      </mat-step>
+    </mat-stepper>
+  }
+
+  @if (fase() === 'subiendo') {
+    <div class="avance" aria-live="polite">
+      <p class="titulo">Subiendo el archivo…</p>
+      <p class="sub">{{ archivo()?.name }}</p>
+      <div class="barra"><div class="progress" role="progressbar" aria-label="Avance de la subida" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pctSubida()"><div [style.width.%]="pctSubida()"></div></div>
+        <span class="pct">{{ pctSubida() }}%</span></div>
+      <p class="sub">{{ fmtPeso(carga.subida().hechos) }} de {{ fmtPeso(carga.subida().total) }}</p>
+      <div class="acciones"><button type="button" class="btn btn-outline" (click)="cancelarSubida()">Cancelar subida</button></div>
+    </div>
+  }
+
+  @if (fase() === 'proceso') {
+    <div class="avance" aria-live="polite">
+      @switch (etapa()) {
+        @case ('revisando') {
+          <p class="titulo">Revisando el archivo…</p>
+          <p class="sub">Leídas {{ fmt(job()?.leidas) }} filas. Puede tardar unos minutos; puedes cerrar y seguir en segundo plano.</p>
+          <div class="progress indeterminada" role="progressbar" aria-label="Revisando"><div></div></div>
+        }
+        @case ('revisado') {
+          @if (job(); as j) {
+            <p class="titulo">{{ j.faltaban ? 'Faltan ' + plural(j.faltaban, j.tipo === 'sms' ? 'mensaje' : 'llamada', j.tipo === 'sms' ? 'mensajes' : 'llamadas') : 'Revisión terminada' }}</p>
+            <p class="sub">{{ detalle(j) }}</p>
+            @if (coincide() === 'no') {
+              <div class="alerta err fechas" role="alert"><strong>El archivo no es de las fechas que elegiste.</strong>
+                <span>Trae del {{ fmtDma(j.fechaMin) }} al {{ fmtDma(j.fechaMax ?? j.fechaMin) }} y elegiste {{ textoRango(fechasElegidas()!) }}. No se agrega nada: cancela la carga y sube el reporte correcto.</span></div>
+            } @else if (coincide() === 'parcial') {
+              <div class="alerta warn fechas" role="status"><span>El archivo trae del {{ fmtDma(j.fechaMin) }} al {{ fmtDma(j.fechaMax ?? j.fechaMin) }}: no cubre todo lo que elegiste ({{ textoRango(fechasElegidas()!) }}). Solo se agrega lo que falta de los días que trae.</span></div>
+            }
+            @if (error()) { <p class="msg err" role="alert">{{ error() }}</p> }
+            <div class="acciones">
+              <button type="button" class="btn" [class.btn-outline]="coincide() !== 'no'" [class.btn-primary]="coincide() === 'no'" (click)="detener()">Cancelar carga</button>
+              @if (coincide() === 'no') {
+              } @else if ((j.faltaban ?? 0) > 0 || j.tipo === 'sms') {
+                <button type="button" class="btn btn-primary" (click)="insertar()">{{ textoInsertar(j) }}</button>
+              } @else {
+                <button type="button" class="btn btn-primary" (click)="cerrar()">Listo</button>
+              }
+            </div>
+          }
+        }
+        @case ('insertando') {
+          @if (job(); as j) {
+            <p class="titulo">Insertando registros faltantes…</p>
+            @if (bloques(j); as bl) {
+              <p class="sub">Bloque {{ fmt(bl.hechos) }} de {{ fmt(bl.total) }}</p>
+            } @else {
+              <p class="sub">{{ fmt(j.insertadas) }} de {{ fmt(j.faltaban) }}</p>
+            }
+            <div class="barra"><div class="progress" role="progressbar" aria-label="Avance de la inserción" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pctJob(j)"><div [style.width.%]="pctJob(j)"></div></div>
+              <span class="pct">{{ pctJob(j) }}%</span></div>
+            @if (error()) { <p class="msg err" role="alert">{{ error() }}</p> }
+            <div class="acciones">
+              <button type="button" class="btn btn-outline" (click)="detener()">Detener inserción</button>
+              <button type="button" class="btn btn-primary" (click)="cerrar()">Seguir en segundo plano</button>
+            </div>
+          }
+        }
+        @case ('terminado') {
+          @if (job(); as j) {
+            <div class="final ok"><svg lucideCircleCheck [size]="32" aria-hidden="true"></svg>
+              <p class="titulo">Recuperación terminada</p>
+              <p class="sub">{{ mensajeJob(j).texto }}</p></div>
+            <div class="acciones"><button type="button" class="btn btn-primary" (click)="cerrar()">Listo</button></div>
+          }
+        }
+        @case ('fallo') {
+          @if (job(); as j) {
+            <div class="final mal"><svg lucideCircleExclamationPoint [size]="32" aria-hidden="true"></svg>
+              <p class="titulo">{{ j.estado === 'CANCELADO' ? 'Carga cancelada' : 'No se pudo recuperar' }}</p>
+              <p class="sub">{{ mensajeJob(j).texto }}</p></div>
+            <div class="acciones"><button type="button" class="btn btn-primary" (click)="cerrar()">Cerrar</button></div>
+          }
+        }
+      }
+    </div>
+  }
+
+  @if (fase() === 'error') {
+    <div class="avance">
+      <div class="final mal"><svg lucideCircleExclamationPoint [size]="32" aria-hidden="true"></svg>
+        <p class="titulo">No se pudo subir el archivo</p>
+        <p class="sub" role="alert">{{ error() }}</p></div>
+      <div class="acciones">
+        <button type="button" class="btn btn-outline" (click)="cerrar()">Cerrar</button>
+        <button type="button" class="btn btn-primary" (click)="reintentar()">Volver a intentar</button>
+      </div>
+    </div>
+  }
+</mat-dialog-content>

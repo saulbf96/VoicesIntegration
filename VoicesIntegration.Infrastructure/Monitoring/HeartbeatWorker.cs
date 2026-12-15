@@ -21,7 +21,9 @@ internal sealed class HeartbeatWorker(
         var lastDay = TodayMexico();
         var failing = false;
 
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
+        // Al detenerse se desecha el timer: WaitForNextTickAsync devuelve false en vez de lanzar OperationCanceledException
+        using var alDetener = stoppingToken.Register(timer.Dispose);
         do
         {
             try
@@ -51,7 +53,7 @@ internal sealed class HeartbeatWorker(
                 failing = true;
             }
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (await timer.WaitForNextTickAsync());
     }
 
     private async Task LogDailySummaryAsync(IMonitoringRepository repo, DateOnly day, CancellationToken ct)

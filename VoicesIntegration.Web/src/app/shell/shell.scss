@@ -1,0 +1,111 @@
+/* Layout: barra lateral blanca fija de 220 px + contenido. Debajo de 1024 px la barra es un menú desplegable. */
+:host { display: block; min-height: 100vh; background: var(--c-fondo); }
+
+$ancho: 220px;
+$compacto: 64px;
+
+.lateral {
+  position: fixed; inset: 0 auto 0 0; width: $ancho; z-index: 30;
+  background: var(--c-tarjeta); border-right: 1px solid var(--c-borde);
+  display: flex; flex-direction: column; padding: 16px 12px;
+  transition: width .15s ease;
+}
+
+/* Logo centrado arriba, con aire y una línea que lo separa del menú */
+.lateral-logo { justify-content: center; padding: 8px 0 20px; margin: 0 0 16px; border-bottom: 1px solid var(--c-borde); }
+.lateral .lateral-logo img { width: 150px; max-width: 100%; height: auto; }
+.contraer svg { flex: none; }
+
+.marca { display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px; text-decoration: none; color: var(--c-texto); }
+.marca img { height: 28px; width: auto; display: block; }
+
+.menu { display: flex; flex-direction: column; gap: 2px; }
+.menu a {
+  display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--radio);
+  color: var(--c-texto-2); text-decoration: none; font-size: 14px; font-weight: 400;
+}
+.menu a:hover { background: var(--c-hover); color: var(--c-texto); }
+.menu a.activo { background: var(--c-seleccion); color: var(--c-primario); font-weight: 500; }
+
+.abajo { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--c-borde); }
+
+.webhook {
+  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 0; border-radius: var(--radio);
+  background: transparent; color: var(--c-texto-2); font-size: 13px; text-align: left;
+}
+.webhook:hover { background: var(--c-hover); color: var(--c-texto); }
+.punto.aviso { background: var(--c-aviso); }
+
+.usuario {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: var(--radio);
+  background: transparent; color: var(--c-texto); text-align: left;
+}
+.usuario:hover { background: var(--c-hover); }
+.avatar {
+  width: 32px; height: 32px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--c-seleccion); color: var(--c-primario); font-size: 12px; font-weight: 600;
+}
+.quien { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+.quien b { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quien small { font-size: 12px; color: var(--c-texto-3); }
+.flecha { color: var(--c-texto-3); }
+
+.contenido { margin-left: $ancho; transition: margin-left .15s ease; min-height: 100vh; display: flex; flex-direction: column; min-width: 0; }
+.contenido > .pie { margin-top: auto; padding: 16px 24px 20px; font-size: 12px; color: var(--c-texto-2); max-width: 1280px; width: 100%; align-self: center; }
+
+.banda-root {
+  background: var(--c-aviso-bg); color: var(--c-aviso); border-bottom: 1px solid var(--c-borde);
+  padding: 10px 24px; font-size: 13px; line-height: 1.5; display: flex; flex-wrap: wrap; gap: 4px 12px;
+}
+.banda-root a { color: var(--c-aviso); font-weight: 500; }
+
+/* Panel del estado de los servicios */
+.estado-panel {
+  margin: 24px auto 0; width: calc(100% - 48px); max-width: 1232px;
+  background: var(--c-tarjeta); border: 1px solid var(--c-borde); border-radius: var(--radio);
+  padding: 16px 20px; display: flex; flex-direction: column; gap: 14px;
+}
+.estado-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.estado-cab h2 { font-size: 16px; }
+.servicios { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.svc { border: 1px solid var(--c-borde); border-radius: var(--radio); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.svc-cab { display: flex; align-items: center; gap: 8px; }
+.svc-cab .nombre { font-weight: 500; flex: 1; }
+.svc-msg { margin: 0; font-size: 13px; color: var(--c-texto-3); overflow-wrap: anywhere; }
+.datos { margin: 4px 0 0; padding-top: 8px; border-top: 1px solid var(--c-borde); display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; }
+.datos div { display: flex; gap: 6px; }
+.datos dt { color: var(--c-texto-3); }
+.datos dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.datos dd.malo { color: var(--c-error); }
+
+.barra-movil, .velo { display: none; }
+
+/* Menú contraído (solo escritorio): franja de íconos */
+@media (min-width: 1024px) {
+  :host(.compacto) .lateral { width: $compacto; padding: 16px 10px; }
+  :host(.compacto) .contenido { margin-left: $compacto; }
+  :host(.compacto) .txt, :host(.compacto) .marca { display: none; }
+  :host(.compacto) .menu a, :host(.compacto) .webhook { justify-content: center; padding: 0; }
+  :host(.compacto) .usuario { justify-content: center; padding: 8px 0; }
+}
+
+@media (max-width: 1023.98px) {
+  .barra-movil {
+    display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 25;
+    height: 56px; padding: 0 12px; background: var(--c-tarjeta); border-bottom: 1px solid var(--c-borde);
+  }
+  .barra-movil .marca { padding: 0; }
+  .lateral {
+    top: 56px; transform: translateX(-100%); visibility: hidden;
+    transition: transform .2s ease, visibility 0s linear .2s; width: min(280px, 85vw);
+  }
+  .lateral.abierta { transform: none; visibility: visible; transition: transform .2s ease; box-shadow: var(--sombra-capa); }
+  .lateral-logo, .contraer { display: none; }
+  .velo { display: block; position: fixed; inset: 56px 0 0 0; background: var(--c-velo); z-index: 29; }
+  .contenido { margin-left: 0; min-height: calc(100vh - 56px); }
+  .banda-root { padding: 10px 16px; }
+  .estado-panel { width: calc(100% - 32px); margin-top: 16px; }
+  .contenido > .pie { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .lateral, .lateral.abierta, .contenido { transition: none; } }
