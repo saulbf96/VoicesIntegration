@@ -87,7 +87,8 @@ public sealed record RecoveryPage(int Total, IReadOnlyList<RecoveryJob> Items);
 
 public interface IRecoveryRepository
 {
-    Task<RecoveryPage> HistoryAsync(DateOnly? dia, string? canal, string? q, string? estado, int page, int size, CancellationToken ct);
+    // desde/hasta = días de carga (hora de México). Solo desde = ese día.
+    Task<RecoveryPage> HistoryAsync(DateOnly? desde, DateOnly? hasta, string? canal, string? q, string? estado, int page, int size, CancellationToken ct);
 
     Task CreateAsync(Guid jobId, string fileName, long sizeBytes, string? user, string canal, CancellationToken ct);
 

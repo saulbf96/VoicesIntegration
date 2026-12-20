@@ -32,6 +32,8 @@ public sealed class RecoveryDateFilter(DateTime corte)
             if (dia < hoy) return dia;
         }
         return hoy;
+
+
     }
 
     public static DateTime? FechaLlamada(RecoveryRow r) => r.DialedAt ?? r.FailedAt;
@@ -39,6 +41,8 @@ public sealed class RecoveryDateFilter(DateTime corte)
     public static DateTime? FechaSms(SmsRecoveryRow r) => r.StatusAt ?? r.SentAt ?? r.FailedAt ?? r.CreatedAt;
 
     // true = se carga. Sin fecha se carga (la comparacion decide).
+
+
     public bool Incluir(DateTime? fecha)
     {
         if (fecha is not { } f) return true;
@@ -70,5 +74,8 @@ public sealed class RecoveryDateFilter(DateTime corte)
     {
         try { return TimeZoneInfo.FindSystemTimeZoneById("Central Standard Time (Mexico)"); }
         catch (TimeZoneNotFoundException) { return TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City"); }
+
+        
+
     }
 }

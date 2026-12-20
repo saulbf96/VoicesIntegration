@@ -1,0 +1,120 @@
+<!-- Barra superior: solo en pantallas menores a 1024 px -->
+<header class="barra-movil">
+  <button type="button" class="icon-btn" (click)="menuMovil.set(!menuMovil())" [attr.aria-expanded]="menuMovil()" aria-controls="lateral"
+          [attr.aria-label]="menuMovil() ? 'Cerrar menú' : 'Abrir menú'">
+    @if (menuMovil()) { <svg lucideX aria-hidden="true"></svg> } @else { <svg lucideMenu aria-hidden="true"></svg> }
+  </button>
+  <a routerLink="/" class="marca" aria-label="Inicio">
+    <img src="/marca/uno-logo-color.png" alt="UNO Contact Solutions Bureau">
+  </a>
+</header>
+
+@if (menuMovil()) { <div class="velo" (click)="menuMovil.set(false)" aria-hidden="true"></div> }
+
+<aside class="lateral" id="lateral" [class.abierta]="menuMovil()" aria-label="Menú principal">
+  <a routerLink="/" class="marca lateral-logo" aria-label="Inicio">
+    <img src="/marca/uno-logo-color.png" alt="UNO Contact Solutions Bureau">
+  </a>
+
+  @if (!sesion.usuario()?.debeCambiar) {
+    <nav class="menu" aria-label="Secciones">
+      @if (sesion.tienePagina('RECUPERAR')) {
+        <a routerLink="/recuperar" routerLinkActive="activo" ariaCurrentWhenActive="page" [attr.title]="compacto() ? 'Recuperar' : null"><svg lucideRotateCcw aria-hidden="true"></svg><span class="txt">Recuperar</span></a>
+      }
+      @if (sesion.tienePagina('USUARIOS')) {
+        <a routerLink="/usuarios" routerLinkActive="activo" ariaCurrentWhenActive="page" [attr.title]="compacto() ? 'Usuarios' : null"><svg lucideUsers aria-hidden="true"></svg><span class="txt">Usuarios</span></a>
+      }
+      @if (sesion.tienePagina('AUDITORIA')) {
+        <a routerLink="/auditoria" routerLinkActive="activo" ariaCurrentWhenActive="page" [attr.title]="compacto() ? 'Auditoría' : null"><svg lucideScrollText aria-hidden="true"></svg><span class="txt">Auditoría</span></a>
+      }
+    </nav>
+  }
+
+  <div class="abajo">
+    <button type="button" class="webhook contraer" (click)="alternarCompacto()" [attr.aria-expanded]="!compacto()" aria-controls="lateral"
+            [attr.aria-label]="compacto() ? 'Mostrar menú' : 'Ocultar menú'" [attr.title]="compacto() ? 'Mostrar menú' : null">
+      @if (compacto()) { <svg lucidePanelLeftOpen aria-hidden="true"></svg> } @else { <svg lucidePanelLeftClose aria-hidden="true"></svg> }
+      <span class="txt">Ocultar menú</span>
+    </button>
+    @if (!sesion.usuario()?.debeCambiar) {
+      <button type="button" class="webhook" (click)="alternarPanel()" [attr.aria-expanded]="panelAbierto()" aria-controls="status-panel"
+              [attr.title]="compacto() ? textoWebhook() : 'Ver el estado de los servicios'">
+        <span class="punto" [class.ok]="nivel() === 'healthy'" [class.aviso]="nivel() === 'degraded'" [class.error]="nivel() === 'unhealthy'" aria-hidden="true"></span>
+        <span class="txt">{{ textoWebhook() }}</span>
+      </button>
+    }
+
+    <button type="button" class="usuario" [matMenuTriggerFor]="menuUsuario" aria-label="Menú del usuario">
+      <span class="avatar" aria-hidden="true">{{ iniciales() }}</span>
+      <span class="quien txt"><b>{{ sesion.usuario()?.nombre }}</b><small>{{ rolTexto() }}</small></span>
+      <svg lucideChevronsUpDown aria-hidden="true" class="flecha txt"></svg>
+    </button>
+    <mat-menu #menuUsuario="matMenu" yPosition="above" xPosition="after">
+      @if (!sesion.usuario()?.debeCambiar) {
+        <a mat-menu-item routerLink="/cambiar-contrasena"><svg lucideKeyRound class="icono" aria-hidden="true"></svg>Cambiar mi contraseña</a>
+      }
+      <button mat-menu-item (click)="salir()"><svg lucideLogOut class="icono" aria-hidden="true"></svg>Cerrar sesión</button>
+    </mat-menu>
+  </div>
+</aside>
+
+<div class="contenido">
+  @if (sesion.esRoot() && sesion.mantenimiento().activo) {
+    <div class="banda-root" role="status">
+      <span><strong>Mantenimiento activo:</strong> solo tú puedes usar la pantalla.
+        @if (sesion.tienePagina('USUARIOS')) { <a routerLink="/usuarios">Apagarlo en Usuarios</a> }</span>
+    </div>
+  }
+
+  @if (panelAbierto()) {
+    <section class="estado-panel" id="status-panel" aria-labelledby="estado-titulo">
+      <div class="estado-cab">
+        <div class="row">
+          <span class="pildora" [class.ok]="nivel() === 'healthy'" [class.aviso]="nivel() === 'degraded'" [class.error]="nivel() === 'unhealthy'">{{ nivelTexto() }}</span>
+          <h2 id="estado-titulo">Estado de los servicios</h2>
+        </div>
+        <button type="button" class="icon-btn" (click)="alternarPanel(false)" aria-label="Cerrar estado de los servicios"><svg lucideX aria-hidden="true"></svg></button>
+      </div>
+      <div class="servicios">
+        @for (s of servicios(); track s.nombre) {
+          <div class="svc">
+            <div class="svc-cab">
+              <span class="punto" [class.ok]="s.nivel === 'healthy'" [class.aviso]="s.nivel === 'degraded'" [class.error]="s.nivel === 'unhealthy'" aria-hidden="true"></span>
+              <span class="nombre">{{ s.nombre }}</span>
+              <span class="pildora" [class.ok]="s.nivel === 'healthy'" [class.aviso]="s.nivel === 'degraded'" [class.error]="s.nivel === 'unhealthy'">{{ s.estado }}</span>
+            </div>
+            <p class="svc-msg">{{ s.mensaje }}</p>
+            @if (s.datos.length) {
+              <dl class="datos">
+                @for (d of s.datos; track d.etiqueta) {
+                  <div><dt>{{ d.etiqueta }}</dt><dd [class.malo]="d.malo">{{ d.valor }}</dd></div>
+                }
+              </dl>
+            }
+          </div>
+        } @empty {
+          <p class="muted m0">No se pudo leer el estado del servidor.</p>
+        }
+      </div>
+    </section>
+  }
+
+  <router-outlet />
+
+  <footer class="pie">© {{ anio }} UNO Contact Solutions Bureau · Todo lo que haces aquí queda registrado en la auditoría.</footer>
+</div>
+
+@if (inactividad.segundosRestantes(); as s) {
+  <div class="backdrop">
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="inac-titulo" aria-describedby="inac-texto">
+      <div class="dbody">
+        <h2 id="inac-titulo">¿Sigues ahí?</h2>
+        <p class="dtext" id="inac-texto">Por seguridad tu sesión se cerrará en <strong>{{ s }} segundos</strong> por no usar la pantalla.</p>
+      </div>
+      <div class="dfoot end">
+        <button type="button" class="btn btn-sm btn-ghost" (click)="salir()">Salir</button>
+        <button type="button" class="btn btn-sm btn-primary" (click)="inactividad.seguir()">Seguir trabajando</button>
+      </div>
+    </div>
+  </div>
+}

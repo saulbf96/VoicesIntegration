@@ -67,13 +67,15 @@ internal sealed class AlertasWorker(
         await RevisarArranqueAsync(stoppingToken);
 
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
+        // Al detenerse se desecha el timer: WaitForNextTickAsync devuelve false en vez de lanzar OperationCanceledException
+        using var alDetener = stoppingToken.Register(timer.Dispose);
         do
         {
             try { await RevisarAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex) { logger.LogWarning("Vigilante de alertas: {Error}", ex.Message); }
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (await timer.WaitForNextTickAsync());
     }
 
     private async Task RevisarArranqueAsync(CancellationToken ct)
@@ -182,8 +184,8 @@ internal sealed class AlertasWorker(
                 sb.AppendLine();
                 if (bdParada)
                     sb.AppendLine(ultimoGuardado is { } ug
-                        ? $"La base de datos no guarda nada desde las {ug:HH:mm} ({(int)sinGuardar} min). Revisa el SQL Server (10.80.5.205)."
-                        : "La base de datos no ha guardado nada desde que arrancó la API. Revisa el SQL Server (10.80.5.205).");
+                        ? $"La base de datos no guarda nada desde las {ug:HH:mm} ({(int)sinGuardar} min). Revisa el SQL Server (VOICES_API)."
+                        : "La base de datos no ha guardado nada desde que arrancó la API. Revisa el SQL Server (VOICES_API).");
                 else if (minutos > 0 && guardanMin > lleganMin)
                     sb.AppendLine($"La BD sí guarda. A este ritmo se pone al día en unos {Math.Ceiling(st.Pending / (double)(guardanMin - lleganMin)):N0} min.");
                 else if (minutos > 0)

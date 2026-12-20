@@ -26,14 +26,16 @@ internal sealed partial class LimpiezaLogsWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(5), time);
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(5), time);
+        // Al detenerse se desecha el timer: WaitForNextTickAsync devuelve false en vez de lanzar OperationCanceledException
+        using var alDetener = stoppingToken.Register(timer.Dispose);
         do
         {
             try { await RevisarAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex) { logger.LogWarning("Limpieza de logs: {Error}", ex.Message); }
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (await timer.WaitForNextTickAsync());
     }
 
     private async Task RevisarAsync(CancellationToken ct)

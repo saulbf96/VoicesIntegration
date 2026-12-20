@@ -1,0 +1,207 @@
+<div class="pagina">
+  <header class="encabezado">
+    <div>
+      <h1>Recuperación</h1>
+    </div>
+    @if (sesion.puedeOperar()) {
+      <button type="button" class="btn btn-primary" (click)="abrirAsistente()" [disabled]="!puedeSubir()"
+              [attr.title]="puedeSubir() ? null : 'Recuperación en mantenimiento'">
+        <svg lucideUpload aria-hidden="true"></svg>Cargar reporte
+      </button>
+    }
+  </header>
+
+  @if (mant().activo) {
+    <div class="alerta warn" role="status"><strong>Recuperación en mantenimiento</strong><span>{{ mant().mensaje }}</span>
+      <span>Las llamadas y mensajes que manda Voices se siguen guardando normal.</span></div>
+  }
+  @if (!sesion.puedeOperar()) {
+    <div class="alerta info" role="status"><span>Tu usuario es de <strong>consulta</strong>: puedes ver las cargas y los días con faltantes, pero no subir ni insertar.</span></div>
+  }
+  @if (aviso(); as a) {
+    <div class="alerta info aviso-cerrable" role="status">
+      <span><strong>{{ a.titulo }}.</strong> {{ a.texto }}</span>
+      <button type="button" class="icon-btn" (click)="aviso.set(null)" aria-label="Cerrar aviso"><svg lucideX aria-hidden="true"></svg></button>
+    </div>
+  }
+
+  <!-- Carga activa (o la que se abrió desde la tabla) -->
+  @if (carga.job(); as j) {
+    <section class="card activa" id="carga-activa" aria-labelledby="activa-titulo">
+      <div class="activa-cab">
+        <div class="row">
+          <h2 id="activa-titulo">{{ enInsercion(j) || j.estado === 'SUBIDO' || j.estado === 'LEYENDO' ? 'Carga en proceso' : 'Detalle de la carga' }}</h2>
+          <span [class]="'pildora ' + estado(j.estado).clase">{{ estado(j.estado).texto }}</span>
+        </div>
+        <button type="button" class="icon-btn" (click)="carga.cerrar()" aria-label="Ocultar detalle"><svg lucideX aria-hidden="true"></svg></button>
+      </div>
+      <p class="meta">{{ TIPO[j.tipo] }} · <span class="archivo">{{ j.archivo }}</span> · subido {{ fmtFecha(j.subido) }}@if (j.usuario) { por {{ j.usuario }}}</p>
+
+      @if (enInsercion(j) || j.estado === 'TERMINADO' || j.estado === 'DETENIDO') {
+        <div class="avance">
+          <div class="row-between">
+            @if (bloques(j); as bl) {
+              <span>Bloque <strong>{{ fmt(bl.hechos) }}</strong> de {{ fmt(bl.total) }}</span>
+            } @else {
+              <span><strong>{{ fmt(j.insertadas) }}</strong> de {{ j.faltaban == null ? '—' : fmt(j.faltaban) }} registros insertados</span>
+            }
+            <span class="pct">{{ pctJob(j) }}%</span>
+          </div>
+          <div class="progress" role="progressbar" aria-label="Avance de la inserción" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pctJob(j)">
+            <div [style.width.%]="pctJob(j)"></div>
+          </div>
+        </div>
+      }
+
+      <dl class="kpis">
+        <div><dt>Día del reporte</dt><dd>{{ diaReporte(j) }}</dd></div>
+        <div><dt>Leídas</dt><dd>{{ fmt(j.leidas) }}</dd></div>
+        <div><dt>Faltaban</dt><dd>{{ j.faltaban == null ? '—' : fmt(j.faltaban) }}</dd></div>
+        <div><dt>Insertadas</dt><dd class="hl">{{ j.insertadas == null ? '—' : fmt(j.insertadas) }}</dd></div>
+        @if ((j.omitidas ?? 0) > 0) { <div><dt>Omitidas por ser de hoy</dt><dd>{{ fmt(j.omitidas) }}</dd></div> }
+      </dl>
+
+      <div class="activa-pie">
+        <p [class]="'msg ' + (mensajeJob(j).clase === 'error' ? 'err' : mensajeJob(j).clase === 'aviso' ? 'warn' : mensajeJob(j).clase)">{{ mensajeJob(j).texto }}</p>
+        @if (sesion.puedeOperar()) {
+          <div class="row">
+            @if (carga.puedeCancelar(j)) {
+              <button type="button" class="btn btn-sm btn-danger-outline" (click)="cancelar()">{{ enInsercion(j) ? 'Detener inserción' : 'Cancelar carga' }}</button>
+            }
+            @if (puedeInsertar(j)) {
+              <button type="button" class="btn btn-sm btn-primary" (click)="insertar()" [disabled]="!puedeSubir()">{{ textoInsertar(j) }}</button>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  <mat-tab-group class="pestanas" [selectedIndex]="pestana()" (selectedIndexChange)="pestana.set($event)" animationDuration="0ms" mat-stretch-tabs="false" mat-align-tabs="start">
+    <!-- ================= Cargas ================= -->
+    <mat-tab label="Cargas">
+      <section class="card tabla-card" aria-label="Cargas">
+        <div class="filtros denso" role="search" aria-label="Filtrar cargas">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-tipo">
+            <mat-label>Tipo</mat-label>
+            <mat-select [value]="F().tipo" (valueChange)="filtrar({ tipo: $event })">
+              <mat-option value="all">Todos</mat-option>
+              <mat-option value="blaster">Llamadas</mat-option>
+              <mat-option value="sms">SMS</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-estado">
+            <mat-label>Estado</mat-label>
+            <mat-select [value]="F().estado" (valueChange)="filtrar({ estado: $event })">
+              <mat-option value="all">Todos</mat-option>
+              <mat-option value="proceso">En proceso</mat-option>
+              <mat-option value="revisado">Revisado (falta insertar)</mat-option>
+              <mat-option value="detenido">Detenido</mat-option>
+              <mat-option value="terminado">Terminado</mat-option>
+              <mat-option value="error">Error</mat-option>
+              <mat-option value="cancelado">Cancelado</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-fechas">
+            <mat-label>Fecha de carga</mat-label>
+            <mat-date-range-input [rangePicker]="rangoCarga" [max]="hoy">
+              <input matStartDate placeholder="dd/mm/aaaa" [value]="F().desde" (dateChange)="F.update(f => ({ ...f, desde: $event.value })); cambioRango()" aria-label="Desde">
+              <input matEndDate placeholder="dd/mm/aaaa" [value]="F().hasta" (dateChange)="F.update(f => ({ ...f, hasta: $event.value })); cambioRango()" aria-label="Hasta">
+            </mat-date-range-input>
+            <mat-datepicker-toggle matIconSuffix [for]="rangoCarga" aria-label="Abrir calendario"></mat-datepicker-toggle>
+            <mat-date-range-picker #rangoCarga></mat-date-range-picker>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-buscar">
+            <mat-label>Buscar archivo</mat-label>
+            <svg lucideSearch matPrefix class="prefijo" aria-hidden="true"></svg>
+            <input matInput type="search" [value]="F().q" (input)="buscar($any($event.target).value)" placeholder="Ej. unificado-blaster-6af13ef9">
+          </mat-form-field>
+          <div class="filtros-acciones">
+            @if (hayFiltros()) { <button type="button" class="btn btn-texto btn-sm" (click)="limpiarFiltros()">Limpiar filtros</button> }
+            <button type="button" class="btn btn-outline btn-sm" (click)="actualizar()" [disabled]="actualizando()">
+              <svg lucideRefreshCw aria-hidden="true" [class.girando]="actualizando()"></svg>Actualizar
+            </button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="responsive cargas">
+            <thead>
+              <tr>
+                <th scope="col">Día del reporte</th><th scope="col">Tipo</th><th scope="col">Estado</th>
+                <th scope="col" class="num">Leídas</th><th scope="col" class="num">Faltaban</th><th scope="col" class="num">Insertadas</th>
+                <th scope="col">Subido por</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (errorHistorial()) {
+                <tr class="empty"><td colspan="7" class="err-txt" role="alert">{{ errorHistorial() }}</td></tr>
+              } @else if (cargandoHistorial()) {
+                <tr class="empty"><td colspan="7">Cargando…</td></tr>
+              } @else {
+                @for (r of historial(); track r.id) {
+                  @let linea = lineaFila(r);
+                  <tr class="clic fila" [class.con-linea]="linea" tabindex="0" (click)="verDetalle(r)" (keydown.enter)="verDetalle(r)"
+                      [attr.aria-label]="'Ver detalle de ' + r.archivo">
+                    <td data-l="Día del reporte"><div class="celda"><span class="fw5">{{ diaReporte(r) }}</span><small [attr.title]="r.archivo">{{ nombreCorto(r.archivo) }}</small></div></td>
+                    <td data-l="Tipo">{{ TIPO[r.tipo] }}</td>
+                    <td data-l="Estado"><span [class]="'pildora ' + estado(r.estado).clase">{{ estado(r.estado).texto }}</span></td>
+                    <td class="num" data-l="Leídas">{{ fmt(r.leidas) }}</td>
+                    <td class="num" data-l="Faltaban">{{ r.faltaban == null ? '—' : fmt(r.faltaban) }}</td>
+                    <td class="num fw5" data-l="Insertadas">{{ r.insertadas == null ? '—' : fmt(r.insertadas) }}</td>
+                    <td data-l="Subido por"><div class="celda"><span>{{ r.usuario || '—' }}</span><small>{{ fmtFecha(r.subido) }}</small></div></td>
+                  </tr>
+                  @if (linea) {
+                    <tr class="linea" [class]="'linea ' + linea.clase">
+                      <td colspan="7">
+                        <div class="linea-cont">
+                          <span>{{ linea.texto }}</span>
+                          @if (sesion.puedeOperar()) {
+                            @if (r.estado === 'ERROR' || r.estado === 'CANCELADO') {
+                              <button type="button" class="btn btn-texto btn-xs" (click)="volverASubir(r)" [disabled]="!puedeSubir()">Volver a subir</button>
+                            } @else {
+                              <button type="button" class="btn btn-texto btn-xs" (click)="verDetalle(r)">Insertar faltantes</button>
+                            }
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr class="empty"><td colspan="7">
+                    @if (hayFiltros()) { No hay cargas que coincidan con los filtros. <button type="button" class="link-btn" (click)="limpiarFiltros()">Limpiar filtros</button> }
+                    @else { Todavía no hay cargas. }
+                  </td></tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pager">
+          <div class="left">
+            <label for="por-pagina">Filas por página</label>
+            <select id="por-pagina" [ngModel]="F().size" (ngModelChange)="filtrar({ size: +$event })">
+              <option [ngValue]="10">10</option><option [ngValue]="20">20</option><option [ngValue]="50">50</option>
+            </select>
+            <span>{{ fmt(rango().desde) }}–{{ fmt(rango().hasta) }} de {{ fmt(total()) }}</span>
+          </div>
+          <nav class="pages" aria-label="Paginación de cargas">
+            <button type="button" aria-label="Página anterior" [disabled]="F().page <= 1" (click)="filtrar({ page: F().page - 1 })"><svg lucideChevronLeft [size]="16" aria-hidden="true"></svg></button>
+            @for (p of listaPaginas(); track $index) {
+              @if (p === null) { <span class="gap">…</span> }
+              @else { <button type="button" [attr.aria-current]="p === F().page ? 'page' : null" (click)="filtrar({ page: p })">{{ p }}</button> }
+            }
+            <button type="button" aria-label="Página siguiente" [disabled]="F().page >= paginasTotal()" (click)="filtrar({ page: F().page + 1 })"><svg lucideChevronRight [size]="16" aria-hidden="true"></svg></button>
+          </nav>
+        </div>
+      </section>
+    </mat-tab>
+
+    <!-- ================= Días con faltantes (calendario mensual) ================= -->
+    <mat-tab [label]="'Días con faltantes' + (conteoMes() === null ? '' : ' (' + conteoMes() + ')')">
+      <app-dias-mes [puedeOperar]="sesion.puedeOperar()" [puedeSubir]="puedeSubir()" (conteo)="conteoMes.set($event)"
+                    (recuperar)="abrirAsistente($event.tipo, $event.fecha, $event.resumen)" />
+    </mat-tab>
+  </mat-tab-group>
+</div>

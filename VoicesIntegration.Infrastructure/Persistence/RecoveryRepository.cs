@@ -55,11 +55,13 @@ internal sealed class RecoveryRepository(ISqlConnectionFactory connectionFactory
             commandType: CommandType.StoredProcedure, commandTimeout: 30, cancellationToken: ct))).ToList();
     }
 
-    public async Task<RecoveryPage> HistoryAsync(DateOnly? dia, string? canal, string? q, string? estado, int page, int size, CancellationToken ct)
+    public async Task<RecoveryPage> HistoryAsync(DateOnly? desde, DateOnly? hasta, string? canal, string? q, string? estado, int page, int size, CancellationToken ct)
     {
         await using var c = connectionFactory.Create();
-        using var r = await c.QueryMultipleAsync(new CommandDefinition("dbo.USP_RECUPERACION_HISTORIAL_VOICES",
-            new { Dia = dia?.ToDateTime(TimeOnly.MinValue), Canal = canal, Q = Cut(q, 260), Estado = estado, Page = page, Size = size },
+        // @Hasta solo se manda si viene: con el SP 33 anterior (sin @Hasta) el historial sigue funcionando por día
+        var p = new DynamicParameters(new { Dia = desde?.ToDateTime(TimeOnly.MinValue), Canal = canal, Q = Cut(q, 260), Estado = estado, Page = page, Size = size });
+        if (hasta is { } h) p.Add("Hasta", h.ToDateTime(TimeOnly.MinValue), DbType.Date);
+        using var r = await c.QueryMultipleAsync(new CommandDefinition("dbo.USP_RECUPERACION_HISTORIAL_VOICES", p,
             commandType: CommandType.StoredProcedure, commandTimeout: 30, cancellationToken: ct));
         var total = await r.ReadSingleAsync<int>();
         var items = (await r.ReadAsync<RecoveryJob>()).ToList();
@@ -113,6 +115,8 @@ internal sealed class RecoveryRepository(ISqlConnectionFactory connectionFactory
         await using var reader = RecoveryRowDataReader.Full(jobId, lote, rows);
         await bulk.WriteToServerAsync(reader, ct);
     }
+
+
 
     private static readonly TimeZoneInfo Mexico = FindMexico();
 
