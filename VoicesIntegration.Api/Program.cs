@@ -15,7 +15,7 @@ using VoicesIntegration.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 var logDir = builder.Configuration["Logging:FilePath"]
-    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "VoicesIntegration", "logs");
+    ?? @"E:\Logs_Apps\VoicesIntegration\logs";
 
 builder.Host.UseSerilog((ctx, services, cfg) => cfg
     .MinimumLevel.Information()

@@ -184,8 +184,8 @@ internal sealed class AlertasWorker(
                 sb.AppendLine();
                 if (bdParada)
                     sb.AppendLine(ultimoGuardado is { } ug
-                        ? $"La base de datos no guarda nada desde las {ug:HH:mm} ({(int)sinGuardar} min). Revisa el SQL Server (10.80.5.205)."
-                        : "La base de datos no ha guardado nada desde que arrancó la API. Revisa el SQL Server (10.80.5.205).");
+                        ? $"La base de datos no guarda nada desde las {ug:HH:mm} ({(int)sinGuardar} min). Revisa el SQL Server (VOICES_API)."
+                        : "La base de datos no ha guardado nada desde que arrancó la API. Revisa el SQL Server (VOICES_API).");
                 else if (minutos > 0 && guardanMin > lleganMin)
                     sb.AppendLine($"La BD sí guarda. A este ritmo se pone al día en unos {Math.Ceiling(st.Pending / (double)(guardanMin - lleganMin)):N0} min.");
                 else if (minutos > 0)

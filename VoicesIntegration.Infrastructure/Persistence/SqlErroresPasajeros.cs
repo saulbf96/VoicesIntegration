@@ -2,7 +2,7 @@ using Microsoft.Data.SqlClient;
 
 namespace VoicesIntegration.Infrastructure.Persistence;
 
-// Errores de conexion o de tiempo de espera del servidor de base de datos (el 205 se pausa unos minutos):
+// Errores de conexion o de tiempo de espera del servidor de base de datos (el servidor se pausa unos minutos):
 // se pueden reintentar. Llave repetida, permisos o SQL mal escrito NO.
 public static class SqlErroresPasajeros
 {
