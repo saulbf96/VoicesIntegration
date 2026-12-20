@@ -60,7 +60,7 @@ internal sealed class DiagnosticoBd(ISqlConnectionFactory factory) : IDiagnostic
         var interp = (redMbs, bdReal, latencia) switch
         {
             _ when redMbs < 2 => $"RED LENTA: solo {redMbs:N1} MB/s entre la API y la BD. Cada aviso pesa ~5 KB → máximo ~{redMbs * 1024 / 5:N0} avisos/s. Hay que comprimir y/o revisar el enlace (TI/redes).",
-            _ when bdReal > 5 => $"SERVIDOR DE BD LENTO: 500 inserts tardaron {bdReal:N1} s (normal < 0.5 s). Disco o log del 205, o mucha carga de otros procesos (DBA).",
+            _ when bdReal > 5 => $"SERVIDOR DE BD LENTO: 500 inserts tardaron {bdReal:N1} s (normal < 0.5 s). Disco o log del servidor SQL, o mucha carga de otros procesos (DBA).",
             _ when latencia > 50 => $"LATENCIA ALTA: {latencia:N0} ms por ida y vuelta. Conviene mandar lotes grandes y pocas llamadas.",
             _ => "Red y BD responden bien en esta prueba; el freno sería otro (bloqueos en horas pico o el disco del servidor de la API)."
         };
