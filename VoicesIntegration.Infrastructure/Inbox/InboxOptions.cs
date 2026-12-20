@@ -6,8 +6,8 @@ public sealed class InboxOptions
 {
     public const string SectionName = "Inbox";
 
-    public string Path { get; init; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "VoicesIntegration", "inbox");
+    // Bandeja de avisos pendientes (se borran solos al guardarse en BD)
+    public string Path { get; init; } = @"E:\Logs_Apps\VoicesIntegration\inbox";
 
     [Range(1, 20000)]
     public int BatchSize { get; init; } = 500;

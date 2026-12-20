@@ -6,8 +6,8 @@ public sealed class RecoveryOptions
 {
     public const string SectionName = "Recovery";
 
-    public string Path { get; init; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "VoicesIntegration", "recuperacion");
+    // Reportes subidos en /recuperar (se borran solos al terminar o vencer)
+    public string Path { get; init; } = @"E:\Logs_Apps\VoicesIntegration\recuperacion";
 
     [Range(1, 20)]
     public int MaxFileGb { get; init; } = 6;
