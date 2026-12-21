@@ -24,12 +24,12 @@ public static class ResumenDiario
     public static string CanalDeTipo(string tipo) => tipo == Sms ? RecoveryChannels.Sms : RecoveryChannels.Blaster;
 
     // Del cálculo de "Revisar día" a lo que se guarda. Hoy y los días con avisos todavía en la bandeja no se guardan:
-    // el número aún puede cambiar (se vuelven a intentar después).
+    // el número aún puede cambiar (se vuelven a intentar después). Faltantes = 0 con estimado = 1 significa SIN DATOS (no "completo").
     public static IReadOnlyList<ResumenNuevo> DesdeDia(DiaFaltantes dia, string? soloTipo = null) =>
         dia.Hoy ? [] : dia.Canales
             .Where(c => c.Estado != EstadosDia.EsperandoBandeja)
             .Select(c => new ResumenNuevo(dia.Fecha, TipoDeCanal(c.Canal), Math.Max(0, c.EnVoices), Math.Max(0, c.Guardados),
-                Math.Max(0, c.Faltan), c.Faltan > 0 && c.FaltanEsEstimado))
+                Math.Max(0, c.Faltan), c.Estado == EstadosDia.SinDatos || (c.Faltan > 0 && c.FaltanEsEstimado)))
             .Where(r => soloTipo is null || r.Tipo == soloTipo)
             .ToList();
 

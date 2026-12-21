@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { MatCalendarCellClassFunction, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -63,6 +63,7 @@ export class AsistenteCarga {
   protected readonly fase = signal<Fase>('datos');
   protected readonly error = signal<string | null>(null);
   private jobId: string | null = null;
+  private cerrado = false;   // se cerró y la subida sigue en segundo plano
 
   /* ---------- "Elegir otra fecha": un día o un rango de hasta 7 días ---------- */
   protected readonly otra = signal(false);
@@ -78,7 +79,7 @@ export class AsistenteCarga {
   });
   private readonly conFaltantes = computed(() => {
     const tipo = this.tipo() === 'sms' ? 'SMS' : 'Llamadas';
-    return new Set(this.resumen().filter(r => r.tipo === tipo && r.faltantes > 0).map(r => r.fecha));
+    return new Set(this.resumen().filter(r => r.tipo === tipo && (r.faltantes > 0 || r.faltantesEsEstimado)).map(r => r.fecha));
   });
   // Amarillo = días con faltantes del tipo elegido
   protected readonly claseFecha: MatCalendarCellClassFunction<Date> = (d, vista) =>
@@ -126,6 +127,7 @@ export class AsistenteCarga {
       this.rango.set({ desde: d, hasta: d });
       void this.leerResumen(new Date(d + 'T00:00:00'));
     }
+    inject(DestroyRef).onDestroy(() => { this.cerrado = true; });
     this.ref.disableClose = true;   // se cierra con los botones (no perder una subida por un clic fuera)
   }
 
@@ -232,12 +234,14 @@ export class AsistenteCarga {
       const tipo = this.tipo() === 'sms' ? 'SMS' : 'Llamadas';
       const dias = this.resumen().filter(x => x.tipo === tipo && x.fecha >= r.desde && x.fecha <= r.hasta);
       if (!dias.length) return 'Sin dato (se sabrá al revisar el archivo)';
-      const total = dias.reduce((s, x) => s + x.faltantes, 0), est = dias.some(x => x.faltantesEsEstimado && x.faltantes > 0);
+      const total = dias.reduce((s, x) => s + x.faltantes, 0), est = dias.some(x => x.faltantesEsEstimado && x.faltantes > 0),
+        est0 = dias.some(x => x.faltantesEsEstimado && !x.faltantes);   // días sin datos
+      if (!total && est0) return 'Sin dato (se sabrá al revisar el archivo)';
       if (!total) return dias.length === diasDelRango(r) ? 'Ninguno: completo' : 'Sin dato de algunos días (se sabrá al revisar el archivo)';
       return `${est ? '~' : ''}${plural(total, this.tipo() === 'sms' ? 'mensaje' : 'llamada', this.palabraTipo())}${est ? ' (estimado)' : ''}`;
     }
     const c = this.canal();
-    if (!c) return 'Sin dato (se sabrá al revisar el archivo)';
+    if (!c || c.estado === 'SIN_DATOS') return 'Sin dato (se sabrá al revisar el archivo)';
     if (c.estado === 'COMPLETO') return 'Ninguno: el día está completo';
     return `${c.faltanEsEstimado ? '~' : ''}${plural(c.faltan, this.tipo() === 'sms' ? 'mensaje' : 'llamada', this.palabraTipo())}${c.faltanEsEstimado ? ' (estimado)' : ''}`;
   }
@@ -254,6 +258,7 @@ export class AsistenteCarga {
     } catch (e) {
       this.error.set(mensajeError(e));
       this.fase.set('error');
+      if (!this.cerrado) this.carga.errorSubida.set(null);   // el error ya se ve aquí
     }
   }
 

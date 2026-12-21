@@ -72,6 +72,37 @@ public class FaltantesPorDiaTests
         Assert.Equal(new DateTime(2026, 12, 10, 7, 0, 0), c.Cortes.Single().Desde);
     }
 
+    // Todo el día apagada (p. ej. el servidor aún no existía): sin avisos alrededor no se puede decir "completo"
+    private static GapReport SinServicioTodoElDia() => new(Dia, [], [new DowntimeWindow
+    {
+        Desde = Dia.ToDateTime(TimeOnly.MinValue), Hasta = Dia.AddDays(1).ToDateTime(TimeOnly.MinValue), Minutos = 1440, Tipo = "SIN_SERVICIO",
+    }]);
+
+    [Fact]
+    public void Dia_sin_servicio_y_sin_avisos_queda_sin_datos_no_completo()
+    {
+        var d = FaltantesPorDia.Calcular(Dia, Hoy, SinServicioTodoElDia(), [], BandejaVacia, Ini, Fin, null);
+        Assert.All(d.Canales, c => { Assert.Equal(EstadosDia.SinDatos, c.Estado); Assert.Equal(0, c.Faltan); Assert.True(c.FaltanEsEstimado); });
+        Assert.True(d.ConFaltantes);
+    }
+
+    [Fact]
+    public void Dia_sin_datos_pasa_a_completo_solo_en_el_tipo_que_se_recupero()
+    {
+        Assert.Equal(EstadosDia.Completo, Calcular(SinServicioTodoElDia(), [Carga(RecoveryStates.Terminado, 900, 900)]).Estado);
+        Assert.Equal(EstadosDia.SinDatos, Calcular(SinServicioTodoElDia(), [Carga(RecoveryStates.Terminado, 900, 900)], canal: RecoveryChannels.Sms).Estado);
+        var revisada = Calcular(SinServicioTodoElDia(), [Carga(RecoveryStates.Revisado, 900)]);
+        Assert.Equal(EstadosDia.FaltaInsertar, revisada.Estado);
+        Assert.Equal(900, revisada.Faltan);
+    }
+
+    [Fact]
+    public void Reinicio_corto_sin_campana_sigue_completo()
+    {
+        var c = Calcular(Reporte(Corte(blaster: 0, sms: 0) with { Tipo = "SIN_SERVICIO" }));
+        Assert.Equal(EstadosDia.Completo, c.Estado);
+    }
+
     [Fact]
     public void Carga_terminada_lo_deja_completo()
     {

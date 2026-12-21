@@ -4,33 +4,26 @@ using VoicesIntegration.Application.Abstractions.Recovery;
 
 namespace VoicesIntegration.Infrastructure.Persistence;
 
-internal sealed class SmsRecoveryDataReader(Guid jobId, IAsyncEnumerable<SmsRecoveryRow> rows, Func<int, Task> onProgress, CancellationToken ct)
+internal sealed class SmsRecoveryDataReader(Guid jobId, int lote, IReadOnlyList<SmsRecoveryRow> rows)
     : DbDataReader
 {
     internal static readonly string[] Columns =
         ["JOB_ID", "LOTE", "message_id", "to", "message", "status", "operator", "batch_id", "origin_identifier", "created_at", "sent_at", "failed_at", "status_at"];
-    private const int Block = 100_000;
-
-    private readonly IAsyncEnumerator<SmsRecoveryRow> _e = rows.GetAsyncEnumerator(ct);
+    private int _i = -1;
     private SmsRecoveryRow? _row;
-    public int Count { get; private set; }
 
-    public override async Task<bool> ReadAsync(CancellationToken cancellationToken)
+    public override bool Read()
     {
-        if (!await _e.MoveNextAsync()) { _row = null; return false; }
-        _row = _e.Current;
-        if (++Count % Block == 0) await onProgress(Count);
-        return true;
+        _row = ++_i < rows.Count ? rows[_i] : null;
+        return _row is not null;
     }
-
-    public override bool Read() => ReadAsync(CancellationToken.None).GetAwaiter().GetResult();
 
     public override object GetValue(int ordinal)
     {
         var r = _row!;
         object? v = ordinal switch
         {
-            0 => jobId, 1 => (Count - 1) / Block, 2 => r.MessageId, 3 => r.To, 4 => r.Message, 5 => r.Status, 6 => r.Operator,
+            0 => jobId, 1 => lote, 2 => r.MessageId, 3 => r.To, 4 => r.Message, 5 => r.Status, 6 => r.Operator,
             7 => r.BatchId, 8 => r.OriginIdentifier, 9 => r.CreatedAt, 10 => r.SentAt, 11 => r.FailedAt, 12 => r.StatusAt,
             _ => throw new IndexOutOfRangeException()
         };
@@ -70,6 +63,4 @@ internal sealed class SmsRecoveryDataReader(Guid jobId, IAsyncEnumerable<SmsReco
     public override int GetInt32(int ordinal) => (int)GetValue(ordinal);
     public override long GetInt64(int ordinal) => Convert.ToInt64(GetValue(ordinal));
     public override string GetString(int ordinal) => (string)GetValue(ordinal);
-
-    public override async ValueTask DisposeAsync() { await _e.DisposeAsync(); await base.DisposeAsync(); }
 }
