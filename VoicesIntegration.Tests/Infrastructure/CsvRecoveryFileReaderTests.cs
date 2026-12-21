@@ -41,6 +41,37 @@ public sealed class CsvRecoveryFileReaderTests : IDisposable
         Assert.Null(rows[2].SipCode);
     }
 
+    // El archivo se parte en pedazos: el tamano del pedazo no debe cambiar ninguna fila ni el orden
+    [Theory]
+    [InlineData(16)]
+    [InlineData(97)]
+    [InlineData(1000)]
+    [InlineData(5000)]
+    public async Task PartirElArchivo_DaLasMismasFilas(int pedazo)
+    {
+        var lineas = new List<string> { Header };
+        for (var i = 0; i < 400; i++)
+        {
+            lineas.Add(Fila1.Replace("id-1", "a" + i));
+            lineas.Add(Fila2.Replace("id-2", "b" + i).Replace("\"texto\"", $"\"linea 1\n linea 2, con \"\"comillas\"\" {i}\r\nfin\""));
+            if (i % 7 == 0) lineas.Add("");
+            if (i % 5 == 0) lineas.Add(FilaSinMarcar.Replace("id-3", "c" + i).Replace(",MOVIL,,", ",MOVIL,,5\" de alto"));
+        }
+        var path = Write("partes.csv", [.. lineas]);
+
+        async Task<List<RecoveryRow>> Leer(int n)
+        {
+            var l = new List<RecoveryRow>();
+            await foreach (var r in new CsvRecoveryFileReader { CaracteresPorPedazo = n }.ReadAsync(path, light: false, include: null, CancellationToken.None)) l.Add(r);
+            return l;
+        }
+
+        var entero = await Leer(10_000_000);
+        Assert.Equal(880, entero.Count);
+        Assert.Equal("linea 1\n linea 2, con \"comillas\" 3\r\nfin", entero.Single(r => r.Identifier == "b3").Message);
+        Assert.Equal(entero, await Leer(pedazo));
+    }
+
     [Fact]
     public async Task LeeDentroDeUnZip()
     {

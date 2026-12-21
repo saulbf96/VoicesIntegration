@@ -34,6 +34,7 @@ export function tarjetaDia(d: DiaFaltantes, tipo: Tipo | null): TarjetaDia {
     case 'FALTA_SUBIR': return { fecha: d.fecha, elegible: true, texto: `Faltan ${c.faltanEsEstimado ? '~' : ''}${fmt(c.faltan)}`, clase: 'aviso' };
     case 'FALTA_INSERTAR': return { fecha: d.fecha, elegible: true, texto: `Falta insertar ${fmt(c.faltan)}`, clase: 'aviso' };
     case 'RECUPERANDO': return { fecha: d.fecha, elegible: true, texto: 'Recuperando', clase: 'proceso' };
+    case 'SIN_DATOS': return { fecha: d.fecha, elegible: true, texto: 'Sin datos', clase: 'aviso' };
     case 'ESPERANDO_BANDEJA': return { fecha: d.fecha, elegible: false, texto: 'Esperando bandeja', clase: 'neutro' };
     default: return { fecha: d.fecha, elegible: true, texto: 'Sin revisar', clase: 'neutro' };
   }

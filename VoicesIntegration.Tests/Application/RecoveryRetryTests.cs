@@ -41,6 +41,20 @@ public class RecoveryRetryTests
         Assert.Contains(RecoveryStates.Error, repo.Estados);
     }
 
+    [Theory]
+    [InlineData(RecoveryService.PiezasDesde, 3)]       // grande: piezas, con sus 2 fallas reintentadas
+    [InlineData(RecoveryService.PiezasDesde - 1, 0)]   // chica: bloques, como siempre
+    public async Task Carga_grande_va_por_piezas_y_se_reintenta(int faltantes, int intentos)
+    {
+        var archivo = Path.GetTempFileName();
+        var repo = new RepoFalso { FallasAntesDeInsertar = 2, Faltantes = faltantes };
+        await Servicio(repo).InsertAsync(Id, archivo, CancellationToken.None);
+
+        Assert.Equal(intentos, repo.IntentosInsertar);
+        Assert.DoesNotContain(RecoveryStates.Error, repo.Estados);
+        Assert.False(File.Exists(archivo));
+    }
+
     private static RecoveryService Servicio(RepoFalso repo) =>
         new(repo, new LectorFalso(), new CorreoFalso(), new BandejaFalsa(), NullLogger<RecoveryService>.Instance)
         {
@@ -51,6 +65,7 @@ public class RecoveryRetryTests
     {
         public int FallasAntesDeInsertar { get; init; }
         public bool FallaNoPasajera { get; init; }
+        public int Faltantes { get; init; }
         public int IntentosInsertar { get; private set; }
         public List<string> Estados { get; } = [];
 
@@ -65,7 +80,14 @@ public class RecoveryRetryTests
         public bool IsTransient(Exception ex) => ex is TimeoutException;
 
         public Task<RecoveryJob?> GetAsync(Guid jobId, CancellationToken ct) =>
-            Task.FromResult<RecoveryJob?>(new RecoveryJob { JobId = jobId, Canal = RecoveryChannels.Sms, Estado = RecoveryStates.PorInsertar });
+            Task.FromResult<RecoveryJob?>(new RecoveryJob { JobId = jobId, Canal = Faltantes > 0 ? RecoveryChannels.Blaster : RecoveryChannels.Sms,
+                Estado = RecoveryStates.PorInsertar, Faltantes = Faltantes, Insertadas = Faltantes });
+
+        public Task<int> InsertPiecesAsync(Guid jobId, IAsyncEnumerable<RecoveryRow> rows, Func<int, Task> onProgress, Func<Task> onIndices, CancellationToken ct)
+        {
+            IntentosInsertar++;
+            return IntentosInsertar <= FallasAntesDeInsertar ? throw new TimeoutException("no respondio") : Task.FromResult(Faltantes);
+        }
 
         public Task UpdateAsync(Guid jobId, string? state, int? rowsRead, string? message, CancellationToken ct)
         {
@@ -79,13 +101,14 @@ public class RecoveryRetryTests
         public Task CompareSmsAsync(Guid jobId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<RecoveryJob>> ListAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<int> BulkLoadLightAsync(Guid jobId, IAsyncEnumerable<RecoveryRow> rows, Func<int, Task> onProgress, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IdentifierSet> GetMissingIdsAsync(Guid jobId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IdentifierSet> GetMissingIdsAsync(Guid jobId, CancellationToken ct) => Task.FromResult(new IdentifierSet());
         public Task BulkLoadBatchAsync(Guid jobId, int lote, IReadOnlyList<RecoveryRow> rows, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> BulkInsertFinalAsync(Guid jobId, IReadOnlyList<RecoveryRow> rows, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> InsertBlockAsync(Guid jobId, IReadOnlyList<RecoveryRow> rows, Func<Task> antesDeGuardar, CancellationToken ct) => throw new NotSupportedException();
         public Task AddInsertedAsync(Guid jobId, int count, CancellationToken ct) => throw new NotSupportedException();
-        public Task InsertBatchAsync(Guid jobId, int lote, CancellationToken ct) => throw new NotSupportedException();
+        public Task InsertBatchAsync(Guid jobId, int lote, CancellationToken ct) => Task.CompletedTask;
         public Task CompareAsync(Guid jobId, CancellationToken ct) => throw new NotSupportedException();
-        public Task InsertMissingAsync(Guid jobId, CancellationToken ct) => throw new NotSupportedException();
+        public Task InsertMissingAsync(Guid jobId, CancellationToken ct) => Task.CompletedTask;
         public Task CancelAsync(Guid jobId, CancellationToken ct) => throw new NotSupportedException();
         public Task SaveOmittedAsync(Guid jobId, int omitidas, DateTime corte, CancellationToken ct) => throw new NotSupportedException();
         public Task RecountInsertedAsync(Guid jobId, CancellationToken ct) => throw new NotSupportedException();
@@ -93,7 +116,7 @@ public class RecoveryRetryTests
 
     private sealed class LectorFalso : IRecoveryFileReader
     {
-        public IAsyncEnumerable<RecoveryRow> ReadAsync(string path, bool light, Func<string, bool>? include, CancellationToken ct) => throw new NotSupportedException();
+        public IAsyncEnumerable<RecoveryRow> ReadAsync(string path, bool light, Func<string, bool>? include, CancellationToken ct) => AsyncEnumerable.Empty<RecoveryRow>();
         public IAsyncEnumerable<SmsRecoveryRow> ReadSmsAsync(string path, CancellationToken ct) => throw new NotSupportedException();
     }
 

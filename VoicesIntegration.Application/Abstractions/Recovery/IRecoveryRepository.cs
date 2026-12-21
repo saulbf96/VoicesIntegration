@@ -107,6 +107,12 @@ public interface IRecoveryRepository
 
     Task<bool> BulkInsertFinalAsync(Guid jobId, IReadOnlyList<RecoveryRow> rows, CancellationToken ct);
 
+    // Pasa un bloque grande a la tabla de recuperadas y suma las insertadas; repetirlo no duplica
+    Task<int> InsertBlockAsync(Guid jobId, IReadOnlyList<RecoveryRow> rows, Func<Task> antesDeGuardar, CancellationToken ct);
+
+    // Carga grande: arma tablas aparte y las enchufa completas a la de recuperadas. Todo o nada; repetirlo no duplica
+    Task<int> InsertPiecesAsync(Guid jobId, IAsyncEnumerable<RecoveryRow> rows, Func<int, Task> onProgress, Func<Task> onIndices, CancellationToken ct);
+
     Task AddInsertedAsync(Guid jobId, int count, CancellationToken ct);
 
     Task InsertBatchAsync(Guid jobId, int lote, CancellationToken ct);

@@ -40,6 +40,7 @@ describe('tarjetaDia', () => {
   });
   it('esperando bandeja no se puede elegir', () => {
     expect(tarjetaDia(dia('2026-12-14', 'ESPERANDO_BANDEJA'), 'blaster').elegible).toBe(false);
+    expect(tarjetaDia(dia('2026-12-14', 'SIN_DATOS'), 'blaster')).toMatchObject({ elegible: true, texto: 'Sin datos' });
   });
 });
 

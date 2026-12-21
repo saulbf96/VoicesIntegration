@@ -1,5 +1,5 @@
 import { HttpClient, HttpEventType } from '@angular/common/http';
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { fmt, fmtFecha, mensajeError, numerosEnTexto, plural } from '../../core/formato';
 import { Recuperacion, ResumenMes } from '../../core/modelos';
@@ -96,13 +96,16 @@ export function mensajeJob(j: Job): Mensaje {
 }
 
 // Carga activa: subir, seguir el avance, insertar y detener/cancelar. Lo usan la página y el asistente.
-@Injectable()
+// Es de toda la aplicación: la subida sigue aunque se cierre el asistente, se cambie de página o venza la sesión.
+@Injectable({ providedIn: 'root' })
 export class CargaService {
   private readonly http = inject(HttpClient);
 
   readonly job = signal<Job | null>(null);
   readonly subiendo = signal(false);
   readonly subida = signal({ hechos: 0, total: 0 });   // bytes
+  readonly archivoSubiendo = signal('');
+  readonly errorSubida = signal<string | null>(null);   // falló una subida que iba en segundo plano
   // Sube cada vez que una carga queda en un estado estable: la página recarga el historial y los faltantes
   readonly cambio = signal(0);
 
@@ -110,8 +113,19 @@ export class CargaService {
   private pollT: ReturnType<typeof setTimeout> | undefined;
   private rechazar: ((e: unknown) => void) | null = null;
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => { clearTimeout(this.pollT); this.sub?.unsubscribe(); });
+  private siguiendo: string | null = null;   // id de la carga que se consulta cada pocos segundos
+  private enPagina = false;
+
+  // Al cerrar o recargar la pestaña del navegador la subida sí se pierde: se avisa
+  private readonly avisarSalida = (e: BeforeUnloadEvent) => e.preventDefault();
+
+  // La página de Recuperación avisa cuándo se abre y se cierra: fuera de ella no se consulta el avance
+  entrar(): void { this.enPagina = true; }
+  salir(): void { this.enPagina = false; this.cerrar(); }
+
+  private finSubida(): void {
+    this.sub = null; this.rechazar = null; this.subiendo.set(false);
+    window.removeEventListener('beforeunload', this.avisarSalida);
   }
 
   /* ---------- Resumen diario de un mes (para marcar en amarillo los días con faltantes) ---------- */
@@ -121,37 +135,43 @@ export class CargaService {
 
   /* ---------- Subir ---------- */
   subir(archivo: File, tipo: Tipo): Promise<string> {
+    if (this.subiendo()) return Promise.reject(new Error('Ya se está subiendo otro archivo. Espera a que termine.'));
     const fd = new FormData();
     fd.append('canal', tipo.toUpperCase());
     fd.append('archivo', archivo, archivo.name);
     this.subiendo.set(true);
     this.subida.set({ hechos: 0, total: archivo.size });
+    this.archivoSubiendo.set(archivo.name);
+    this.errorSubida.set(null);
+    window.addEventListener('beforeunload', this.avisarSalida);
     return new Promise<string>((resolve, reject) => {
       this.rechazar = reject;
       this.sub = this.http.post<{ jobId: string }>(API.lista, fd, { reportProgress: true, observe: 'events' }).subscribe({
         next: ev => {
           if (ev.type === HttpEventType.UploadProgress) this.subida.set({ hechos: ev.loaded, total: ev.total ?? archivo.size });
           if (ev.type === HttpEventType.Response) {
-            this.sub = null; this.rechazar = null; this.subiendo.set(false);
+            this.finSubida();
             const id = ev.body!.jobId;
-            void this.seguir(id);
+            if (this.enPagina) void this.seguir(id);
             this.cambio.update(n => n + 1);
             resolve(id);
           }
         },
-        error: e => { this.sub = null; this.rechazar = null; this.subiendo.set(false); reject(e); },
+        error: e => { this.finSubida(); this.errorSubida.set(mensajeError(e)); reject(e); },
       });
     });
   }
 
   cancelarSubida(): void {
-    this.sub?.unsubscribe(); this.sub = null; this.subiendo.set(false);
-    this.rechazar?.(new Error('Subida cancelada.')); this.rechazar = null;
+    const rechazar = this.rechazar;
+    this.sub?.unsubscribe();
+    this.finSubida();
+    rechazar?.(new Error('Subida cancelada.'));
   }
 
   /* ---------- Seguir el avance ---------- */
   async seguir(id: string): Promise<void> {
-    clearTimeout(this.pollT);
+    this.siguiendo = id;
     await this.consultar(id);
   }
 
@@ -161,6 +181,7 @@ export class CargaService {
     try {
       j = aJob(await firstValueFrom(this.http.get<Recuperacion>(API.job(id))));
     } catch (e) {
+      if (this.siguiendo !== id) return;
       // 5xx o sin respuesta: el servidor se pausó unos minutos; la recuperación reintenta sola
       const st = (e as { status?: number }).status ?? 0;
       const actual = this.job();
@@ -168,6 +189,7 @@ export class CargaService {
       if (st !== 401 && st !== 403 && st !== 404) this.pollT = setTimeout(() => void this.consultar(id), POLL_MS * 2);
       return;
     }
+    if (this.siguiendo !== id) return;   // mientras respondía se cerró o se abrió otra carga
     const antes = this.job();
     this.job.set(j);
     if (ACTIVOS.includes(j.estado)) { this.pollT = setTimeout(() => void this.consultar(id), POLL_MS); return; }
@@ -183,7 +205,7 @@ export class CargaService {
     } catch { /* sin cargas */ }
   }
 
-  cerrar(): void { clearTimeout(this.pollT); this.job.set(null); }
+  cerrar(): void { this.siguiendo = null; clearTimeout(this.pollT); this.job.set(null); }
 
   /* ---------- Insertar / detener / cancelar ---------- */
   async insertar(): Promise<void> {

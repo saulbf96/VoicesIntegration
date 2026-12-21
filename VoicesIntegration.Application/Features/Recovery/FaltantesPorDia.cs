@@ -12,6 +12,7 @@ public static class EstadosDia
     public const string FaltaInsertar = "FALTA_INSERTAR";       // ya se revisó el reporte, falta dar "Insertar faltantes"
     public const string Recuperando = "RECUPERANDO";            // insertando en este momento
     public const string EsperandoBandeja = "ESPERANDO_BANDEJA"; // la bandeja aún tiene avisos de ese día
+    public const string SinDatos = "SIN_DATOS";                 // la API estuvo sin servicio y no hay con qué estimar: puede faltar todo
     public const string Hoy = "HOY";                            // hoy no se recupera: lo guarda el webhook
 }
 
@@ -32,8 +33,12 @@ public static class FaltantesPorDia
 {
     // Avisos (Blaster o SMS) en los 5 min antes y después del corte para decir que ese tipo tenía campaña
     public const int Umbral = 50;
+    // Minutos sin servicio (en horario) desde los que, sin avisos alrededor, ya no se puede decir que el día está completo
+    public const int MinutosSinDatos = 60;
     // Minutos que cubre AVISOS_*_CERCA (5 antes + 5 después): da el ritmo por minuto
     private const double MinutosCerca = 10;
+
+    private const string SinServicio = "SIN_SERVICIO";   // TIPO que da USP_REPORTE_HUECOS_VOICES cuando la API estaba apagada
 
     private static readonly string[] Canales = [RecoveryChannels.Blaster, RecoveryChannels.Sms];
 
@@ -81,19 +86,30 @@ public static class FaltantesPorDia
                 .Where(c => c.Cerca >= Umbral)
                 .ToList();
 
+            // Sin servicio mucho rato y sin avisos alrededor (p. ej. el servidor aún no existía): no se sabe si hubo campañas
+            var sinDatos = false;
+            if (delCanal.Count == 0)
+            {
+                var largos = cortes.Where(c => c.V.Tipo == SinServicio)
+                    .Select(c => new { c.A, c.B, c.Min, Cerca = canal == RecoveryChannels.Blaster ? c.V.Avisos_Blaster_Cerca : c.V.Avisos_Sms_Cerca })
+                    .ToList();
+                if (largos.Sum(c => c.Min) >= MinutosSinDatos) { delCanal = largos; sinDatos = true; }
+            }
+
             var cargasCanal = cargas.Where(j => (string.IsNullOrEmpty(j.Canal) ? RecoveryChannels.Blaster : j.Canal) == canal).ToList();
             var lista = delCanal.Select(c => new CorteDia(c.A, c.B, c.Min, esperando ? EstadosDia.EsperandoBandeja : EstadoCorte(dia, cargasCanal))).ToList();
 
             string estado;
             if (lista.Count == 0 || lista.All(c => c.Estado == EstadosDia.Completo)) estado = EstadosDia.Completo;
             else if (esperando) estado = EstadosDia.EsperandoBandeja;
-            else if (lista.Any(c => c.Estado == EstadosDia.FaltaSubir)) estado = EstadosDia.FaltaSubir;
+            else if (lista.Any(c => c.Estado == EstadosDia.FaltaSubir)) estado = sinDatos ? EstadosDia.SinDatos : EstadosDia.FaltaSubir;
             else if (lista.Any(c => c.Estado == EstadosDia.FaltaInsertar)) estado = EstadosDia.FaltaInsertar;
             else estado = EstadosDia.Recuperando;
 
             int faltan;
             var estimado = true;
             if (estado == EstadosDia.Completo) { faltan = 0; estimado = false; }
+            else if (estado == EstadosDia.SinDatos) faltan = 0;   // no se sabe cuántos: queda como estimado
             else if (estado is EstadosDia.FaltaInsertar or EstadosDia.Recuperando
                      && Cubren(dia, cargasCanal).Where(j => j.Estado is RecoveryStates.Revisado or RecoveryStates.Detenido
                          or RecoveryStates.PorInsertar or RecoveryStates.Insertando).ToList() is { Count: > 0 } revisadas)

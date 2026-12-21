@@ -73,6 +73,38 @@ public sealed class RecoveryBulkMedicionTests(ITestOutputHelper output)
         }
     }
 
+    // Lee un reporte REAL (VOICES_MEDICION_ARCHIVO) y lo carga en modo ligero; borra lo que cargo
+    [Fact]
+    public async Task Medir_LecturaLigera_DelArchivo()
+    {
+        var cs = Environment.GetEnvironmentVariable("VOICES_MEDICION_BD");
+        var archivo = Environment.GetEnvironmentVariable("VOICES_MEDICION_ARCHIVO");
+        if (string.IsNullOrWhiteSpace(cs) || string.IsNullOrWhiteSpace(archivo)) { output.WriteLine("Sin base o archivo: no se mide."); return; }
+
+        var max = int.TryParse(Environment.GetEnvironmentVariable("VOICES_MEDICION_FILAS"), out var f) ? f : 1_000_000;
+        var repo = new RecoveryRepository(new SqlConnectionFactory(cs), new OutputLogger(output));
+        var job = Guid.NewGuid();
+        try
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var n = await repo.BulkLoadLightAsync(job, Primeras(new VoicesIntegration.Infrastructure.Recovery.CsvRecoveryFileReader().ReadAsync(archivo, true, null, default), max), _ => Task.CompletedTask, default);
+            output.WriteLine($"LIGERO {n} filas en {sw.ElapsedMilliseconds} ms ({n * 1000.0 / sw.ElapsedMilliseconds:N0} filas/s)");
+            Assert.Equal(max, n);
+        }
+        finally
+        {
+            await using var c = new SqlConnection(cs);
+            await c.OpenAsync();
+            await using var cmd = new SqlCommand($"DELETE FROM dbo.TBL_RECUPERACION_DETALLE_VOICES WHERE JOB_ID = '{job}'", c) { CommandTimeout = 0 };
+            await cmd.ExecuteNonQueryAsync();
+        }
+    }
+
+    private static async IAsyncEnumerable<RecoveryRow> Primeras(IAsyncEnumerable<RecoveryRow> filas, int max)
+    {
+        await foreach (var f in filas) { yield return f; if (--max == 0) yield break; }
+    }
+
     private static RecoveryRow Fila(Random r)
     {
         var data = "{" + string.Join(",", Enumerable.Range(0, 20).Select(k => $"\"campo{k}\":\"{new string((char)('a' + r.Next(26)), 60)}\"")) + "}";

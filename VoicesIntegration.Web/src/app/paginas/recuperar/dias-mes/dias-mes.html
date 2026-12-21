@@ -19,6 +19,7 @@
     <div><dt>Días con faltantes</dt><dd [class.aviso]="resumen().diasConFaltantes">{{ fmt(resumen().diasConFaltantes) }}</dd></div>
     <div><dt>Total faltante</dt><dd [class.aviso]="resumen().totalFaltantes">{{ resumen().hayEstimados ? '~' : '' }}{{ fmt(resumen().totalFaltantes) }}</dd></div>
     <div><dt>Días completos</dt><dd>{{ fmt(resumen().completos) }}</dd></div>
+    <div><dt>Sin datos</dt><dd [class.aviso]="resumen().sinDatos">{{ fmt(resumen().sinDatos) }}</dd></div>
     <div><dt>Sin calcular</dt><dd>{{ fmt(resumen().sinCalcular) }}</dd></div>
   </dl>
 
@@ -45,6 +46,7 @@
                         @switch (c.estado) {
                           @case ('faltan') { <span class="est"><span class="lbl">Faltan </span>{{ c.resumen!.faltantesEsEstimado ? '~' : '' }}<span class="largo">{{ fmt(c.resumen!.faltantes) }}</span><span class="corto">{{ corto(c.resumen!.faltantes) }}</span></span> }
                           @case ('completo') { <span class="est">Completo</span> }
+                          @case ('sin-datos') { <span class="est">Sin datos</span> }
                           @case ('hoy') { <span class="est">Webhook</span> }
                           @default { <span class="est">Sin calcular</span> }
                         }
@@ -61,6 +63,7 @@
     <ul class="leyenda" aria-label="Colores">
       <li><span class="m completo"></span>Completo</li>
       <li><span class="m faltan"></span>Con faltantes (~ = estimado)</li>
+      <li><span class="m sin-datos"></span>Sin datos: la API no estaba recibiendo, hay que subir el reporte</li>
       <li><span class="m sin-calcular"></span>Sin calcular</li>
       <li><span class="m hoy"></span>Hoy: lo guarda el webhook</li>
     </ul>
@@ -77,6 +80,7 @@
             @switch (c.estado) {
               @case ('faltan') { <span class="pildora aviso">Con faltantes</span> }
               @case ('completo') { <span class="pildora ok">Completo</span> }
+              @case ('sin-datos') { <span class="pildora aviso">Sin datos</span> }
               @default { <span class="pildora">Sin calcular</span> }
             }
           </p>
@@ -85,12 +89,15 @@
       </header>
 
       @if (c.resumen; as r) {
+        @let sinDatos = c.estado === 'sin-datos';
         <dl class="cifras">
-          <div><dt>En Voices</dt><dd>{{ r.faltantesEsEstimado ? '~' : '' }}{{ fmt(r.enVoices) }}</dd></div>
+          <div><dt>En Voices</dt><dd>{{ sinDatos ? '—' : (r.faltantesEsEstimado ? '~' : '') + fmt(r.enVoices) }}</dd></div>
           <div><dt>Guardados</dt><dd>{{ fmt(r.guardados) }}</dd></div>
-          <div class="faltan" [class.cero]="!r.faltantes"><dt>Faltan</dt><dd>{{ r.faltantesEsEstimado ? '~' : '' }}{{ fmt(r.faltantes) }}</dd></div>
+          <div class="faltan" [class.cero]="!r.faltantes && !sinDatos"><dt>Faltan</dt><dd>{{ sinDatos ? '—' : (r.faltantesEsEstimado ? '~' : '') + fmt(r.faltantes) }}</dd></div>
         </dl>
-        @if (r.faltantesEsEstimado) {
+        @if (sinDatos) {
+          <p class="nota">Ese día la API estuvo sin recibir avisos y no se sabe cuánto falta. Sube el reporte de Voices para completarlo.</p>
+        } @else if (r.faltantesEsEstimado) {
           <p class="nota">Con ~ es un estimado por el ritmo de avisos antes y después de cada corte. El número exacto sale al revisar el reporte de Voices.</p>
         }
         <dl class="ficha">

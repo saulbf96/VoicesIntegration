@@ -92,7 +92,8 @@ public static class AuthEndpoints
 
         // Mantenimiento: cualquiera puede ver si esta prendido (la pantalla de login lo muestra); solo root lo cambia
         var m = app.MapGroup("/api/mantenimiento").WithTags("Mantenimiento");
-        m.MapGet("/", async (HttpContext ctx) => Results.Ok(Dto(await MantenimientoVoices.EstadoAsync(ctx), ctx.User.EsRoot()))).AllowAnonymous();
+        // Task<IResult> explicito: con solo (HttpContext) .NET lo toma como RequestDelegate y tira la respuesta (200 vacio)
+        m.MapGet("/", async Task<IResult> (HttpContext ctx) => Results.Ok(Dto(await MantenimientoVoices.EstadoAsync(ctx), ctx.User.EsRoot()))).AllowAnonymous();
         m.MapPut("/", async (MantenimientoRequest r, HttpContext ctx, IMantenimientoRepository repo, IAuditoria auditoria, CancellationToken ct) =>
         {
             var mensaje = (r.Mensaje ?? string.Empty).Trim();

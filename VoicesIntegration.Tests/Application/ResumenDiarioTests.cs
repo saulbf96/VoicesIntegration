@@ -42,6 +42,15 @@ public class ResumenDiarioTests
     }
 
     [Fact]
+    public void Dia_sin_datos_se_guarda_en_cero_y_marcado_como_estimado()
+    {
+        var corte = new DowntimeWindow { Desde = Dia.ToDateTime(TimeOnly.MinValue), Hasta = Dia.AddDays(1).ToDateTime(TimeOnly.MinValue), Minutos = 1440, Tipo = "SIN_SERVICIO" };
+        var r = ResumenDiario.DesdeDia(Calcular(new GapReport(Dia, [], [corte])));
+        Assert.Equal(2, r.Count);
+        Assert.All(r, x => { Assert.Equal(0, x.Faltantes); Assert.True(x.FaltantesEsEstimado); });
+    }
+
+    [Fact]
     public void Con_corte_sin_reporte_guarda_faltantes_estimados()
     {
         var llamadas = ResumenDiario.DesdeDia(Calcular(Reporte(Corte()))).Single(x => x.Tipo == ResumenDiario.Llamadas);
