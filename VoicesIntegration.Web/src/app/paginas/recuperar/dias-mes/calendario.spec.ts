@@ -21,6 +21,7 @@ describe('calendario mensual', () => {
     expect(celda('2026-12-10', hoy, r('2026-12-10', 0)).estado).toBe('completo');
     expect(celda('2026-12-11', hoy, r('2026-12-11', 17507))).toMatchObject({ estado: 'faltan', texto: 'Faltan 17,507' });
     expect(celda('2026-12-12', hoy, r('2026-12-12', 300, true)).texto).toBe('Faltan ~300');
+    expect(celda('2026-12-09', hoy, r('2026-12-09', 0, true))).toMatchObject({ estado: 'sin-datos', texto: 'Sin datos' });
     expect(celda('2026-12-13', hoy, undefined).estado).toBe('sin-calcular');
     expect(celda('2026-12-15', hoy, undefined)).toMatchObject({ estado: 'hoy', texto: 'Webhook' });
     expect(celda('2026-12-16', hoy, undefined).estado).toBe('futuro');

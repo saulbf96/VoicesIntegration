@@ -17,10 +17,9 @@ internal sealed class RecoveryRowDataReader : DbDataReader
     ];
     internal static readonly string[] FinalColumns =
         [.. FullColumns.Skip(2), "status", "ORIGEN", "FECHA_REGISTRO", "FECHA_ULTIMO_EVENTO", "FECHA_ACTUALIZACION", "JOB_ID"];
-    internal const int LightBlock = 100_000;
+    internal const int TamanoLigero = 50_000;
 
     private enum Mode { Light, Full, Final }
-    private const int ProgressEvery = 100_000;
 
     private readonly Guid _jobId;
     private readonly Mode _mode;
@@ -28,23 +27,25 @@ internal sealed class RecoveryRowDataReader : DbDataReader
     private readonly DateTime _nowMx;
     private readonly string[] _columns;
     private readonly IAsyncEnumerator<RecoveryRow> _e;
-    private readonly Func<int, Task>? _onProgress;
     private RecoveryRow? _row;
 
     public int Count { get; private set; }
 
-    public static RecoveryRowDataReader Light(Guid jobId, IAsyncEnumerable<RecoveryRow> rows, Func<int, Task> onProgress, CancellationToken ct) =>
-        new(jobId, Mode.Light, -1, rows.GetAsyncEnumerator(ct), onProgress);
+    public static RecoveryRowDataReader LightBlock(Guid jobId, int lote, IReadOnlyList<RecoveryRow> rows) =>
+        new(jobId, Mode.Light, lote, new ListEnumerator(rows));
 
     public static RecoveryRowDataReader Full(Guid jobId, int lote, IReadOnlyList<RecoveryRow> rows) =>
-        new(jobId, Mode.Full, lote, new ListEnumerator(rows), null);
+        new(jobId, Mode.Full, lote, new ListEnumerator(rows));
 
     public static RecoveryRowDataReader Final(Guid jobId, IReadOnlyList<RecoveryRow> rows, DateTime nowMx) =>
-        new(jobId, Mode.Final, -1, new ListEnumerator(rows), null, nowMx);
+        new(jobId, Mode.Final, -1, new ListEnumerator(rows), nowMx);
 
-    private RecoveryRowDataReader(Guid jobId, Mode mode, int lote, IAsyncEnumerator<RecoveryRow> e, Func<int, Task>? onProgress, DateTime nowMx = default)
+    public static RecoveryRowDataReader Final(Guid jobId, IAsyncEnumerable<RecoveryRow> rows, DateTime nowMx, CancellationToken ct) =>
+        new(jobId, Mode.Final, -1, rows.GetAsyncEnumerator(ct), nowMx);
+
+    private RecoveryRowDataReader(Guid jobId, Mode mode, int lote, IAsyncEnumerator<RecoveryRow> e, DateTime nowMx = default)
     {
-        _jobId = jobId; _mode = mode; _fixedLote = lote; _e = e; _onProgress = onProgress; _nowMx = nowMx;
+        _jobId = jobId; _mode = mode; _fixedLote = lote; _e = e; _nowMx = nowMx;
         _columns = mode switch { Mode.Light => LightColumns, Mode.Full => FullColumns, _ => FinalColumns };
     }
 
@@ -52,7 +53,7 @@ internal sealed class RecoveryRowDataReader : DbDataReader
     {
         if (!await _e.MoveNextAsync()) { _row = null; return false; }
         _row = _e.Current;
-        if (++Count % ProgressEvery == 0 && _onProgress is not null) await _onProgress(Count);
+        Count++;
         return true;
     }
 
@@ -76,7 +77,7 @@ internal sealed class RecoveryRowDataReader : DbDataReader
             return f ?? DBNull.Value;
         }
         if (ordinal == 0) return _jobId;
-        if (ordinal == 1) return _mode == Mode.Full ? _fixedLote : (Count - 1) / LightBlock;
+        if (ordinal == 1) return _fixedLote;
         object? v = _mode == Mode.Full
             ? FullValue(r, ordinal)
             : ordinal switch

@@ -25,6 +25,33 @@
     </div>
   }
 
+  <!-- Subida en segundo plano -->
+  @if (carga.errorSubida(); as e) {
+    <div class="alerta err aviso-cerrable" role="alert">
+      <span><strong>No se pudo subir el archivo.</strong> {{ e }}</span>
+      <button type="button" class="icon-btn" (click)="carga.errorSubida.set(null)" aria-label="Cerrar aviso"><svg lucideX aria-hidden="true"></svg></button>
+    </div>
+  }
+  @if (carga.subiendo()) {
+    <section class="card activa" aria-labelledby="subida-titulo">
+      <div class="activa-cab"><h2 id="subida-titulo">Subiendo archivo</h2></div>
+      <p class="meta"><span class="archivo">{{ carga.archivoSubiendo() }}</span></p>
+      <div class="avance">
+        <div class="row-between">
+          <span>{{ fmtPeso(carga.subida().hechos) }} de {{ fmtPeso(carga.subida().total) }}</span>
+          <span class="pct">{{ pctSubida() }}%</span>
+        </div>
+        <div class="progress" role="progressbar" aria-label="Avance de la subida" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pctSubida()">
+          <div [style.width.%]="pctSubida()"></div>
+        </div>
+      </div>
+      <div class="activa-pie">
+        <p class="msg muted">Puedes seguir usando la pantalla. No cierres ni recargues esta pestaña del navegador hasta que termine.</p>
+        <button type="button" class="btn btn-sm btn-danger-outline" (click)="cancelarSubida()">Cancelar subida</button>
+      </div>
+    </section>
+  }
+
   <!-- Carga activa (o la que se abrió desde la tabla) -->
   @if (carga.job(); as j) {
     <section class="card activa" id="carga-activa" aria-labelledby="activa-titulo">
@@ -160,7 +187,7 @@
                             @if (r.estado === 'ERROR' || r.estado === 'CANCELADO') {
                               <button type="button" class="btn btn-texto btn-xs" (click)="volverASubir(r)" [disabled]="!puedeSubir()">Volver a subir</button>
                             } @else {
-                              <button type="button" class="btn btn-texto btn-xs" (click)="verDetalle(r)">Insertar faltantes</button>
+                              <button type="button" class="btn btn-texto btn-xs" (click)="insertarDesdeTabla(r)" [disabled]="!puedeSubir()">Insertar faltantes</button>
                             }
                           }
                         </div>

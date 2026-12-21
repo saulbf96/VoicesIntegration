@@ -1,8 +1,6 @@
 <div class="cab">
   <h2 mat-dialog-title id="asistente-titulo">Cargar reporte de Voices</h2>
-  @if (fase() !== 'subiendo') {
-    <button type="button" class="icon-btn" (click)="cerrar()" [attr.aria-label]="fase() === 'proceso' ? 'Cerrar y seguir en segundo plano' : 'Cerrar'"><svg lucideX aria-hidden="true"></svg></button>
-  }
+  <button type="button" class="icon-btn" (click)="cerrar()" [attr.aria-label]="fase() === 'proceso' || fase() === 'subiendo' ? 'Cerrar y seguir en segundo plano' : 'Cerrar'"><svg lucideX aria-hidden="true"></svg></button>
 </div>
 
 <mat-dialog-content>
@@ -132,7 +130,11 @@
       <div class="barra"><div class="progress" role="progressbar" aria-label="Avance de la subida" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pctSubida()"><div [style.width.%]="pctSubida()"></div></div>
         <span class="pct">{{ pctSubida() }}%</span></div>
       <p class="sub">{{ fmtPeso(carga.subida().hechos) }} de {{ fmtPeso(carga.subida().total) }}</p>
-      <div class="acciones"><button type="button" class="btn btn-outline" (click)="cancelarSubida()">Cancelar subida</button></div>
+      <p class="sub">Puedes seguir en segundo plano. No cierres ni recargues esta pestaña del navegador hasta que termine de subir.</p>
+      <div class="acciones">
+        <button type="button" class="btn btn-outline" (click)="cancelarSubida()">Cancelar subida</button>
+        <button type="button" class="btn btn-primary" (click)="cerrar()">Seguir en segundo plano</button>
+      </div>
     </div>
   }
 
@@ -143,6 +145,7 @@
           <p class="titulo">Revisando el archivo…</p>
           <p class="sub">Leídas {{ fmt(job()?.leidas) }} filas. Puede tardar unos minutos; puedes cerrar y seguir en segundo plano.</p>
           <div class="progress indeterminada" role="progressbar" aria-label="Revisando"><div></div></div>
+          <div class="acciones"><button type="button" class="btn btn-primary" (click)="cerrar()">Seguir en segundo plano</button></div>
         }
         @case ('revisado') {
           @if (job(); as j) {

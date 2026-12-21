@@ -23,7 +23,7 @@ describe('AsistenteCarga', () => {
         { provide: MAT_DIALOG_DATA, useValue: { dias: [], ...datos } },
         { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
         provideNativeDateAdapter(),
-        { provide: CargaService, useValue: { job: signal(null), subida: signal({ hechos: 0, total: 0 }), subir, cancelarSubida: vi.fn(), resumenMes } },
+        { provide: CargaService, useValue: { job: signal(null), subida: signal({ hechos: 0, total: 0 }), subir, cancelarSubida: vi.fn(), errorSubida: signal(null), resumenMes } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AsistenteCarga);

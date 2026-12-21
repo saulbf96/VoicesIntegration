@@ -5,6 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>6683f59f-3383-4e1d-ab9e-1204e5244bc5</UserSecretsId>
+    <!-- El modo de servidor se detenia mucho limpiando memoria al leer reportes grandes (hasta 9 veces mas lento) -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>

@@ -5,7 +5,7 @@ import { ResumenDia } from '../../../core/modelos';
 export interface Celda {
   fecha: string;            // AAAA-MM-DD
   dia: number;
-  estado: 'completo' | 'faltan' | 'sin-calcular' | 'hoy' | 'futuro';
+  estado: 'completo' | 'faltan' | 'sin-datos' | 'sin-calcular' | 'hoy' | 'futuro';
   texto: string;
   resumen: ResumenDia | null;
 }
@@ -18,6 +18,8 @@ export function celda(fecha: string, hoy: string, r: ResumenDia | undefined): Ce
   if (fecha === hoy) return { fecha, dia, estado: 'hoy', texto: 'Webhook', resumen: null };
   if (!r) return { fecha, dia, estado: 'sin-calcular', texto: 'Sin calcular', resumen: null };
   if (r.faltantes > 0) return { fecha, dia, estado: 'faltan', texto: `Faltan ${r.faltantesEsEstimado ? '~' : ''}${fmt(r.faltantes)}`, resumen: r };
+  // 0 faltantes pero estimado = ese día la API estuvo sin servicio y no se sabe qué faltó
+  if (r.faltantesEsEstimado) return { fecha, dia, estado: 'sin-datos', texto: 'Sin datos', resumen: r };
   return { fecha, dia, estado: 'completo', texto: 'Completo', resumen: r };
 }
 
@@ -50,6 +52,7 @@ export function resumenDelMes(celdas: (Celda | null)[][]) {
     totalFaltantes: conFaltantes.reduce((s, c) => s + (c.resumen?.faltantes ?? 0), 0),
     hayEstimados: conFaltantes.some(c => c.resumen?.faltantesEsEstimado),
     completos: todas.filter(c => c.estado === 'completo').length,
+    sinDatos: todas.filter(c => c.estado === 'sin-datos').length,
     sinCalcular: todas.filter(c => c.estado === 'sin-calcular').length,
   };
 }

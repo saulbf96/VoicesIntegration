@@ -29,7 +29,8 @@ public static class RecoveryEndpoints
         g.MapPost("/", UploadAsync).DisableAntiforgery().AddEndpointFilter(SinMantenimiento).RequireAuthorization(AutenticacionVoices.Operador);
         g.MapGet("/", async (IRecoveryRepository repo, CancellationToken ct) => Results.Ok(await repo.ListAsync(ct)));
         // Para root no cuenta (el sigue trabajando); la pantalla le avisa aparte que esta prendido
-        g.MapGet("/mantenimiento", async (HttpContext ctx) =>
+        // Task<IResult> explicito: con solo (HttpContext) .NET lo toma como RequestDelegate y tira la respuesta (200 vacio)
+        g.MapGet("/mantenimiento", async Task<IResult> (HttpContext ctx) =>
             await MantenimientoVoices.EstadoAsync(ctx) is { Activo: true } m && !ctx.User.EsRoot()
                 ? Results.Ok(new { activo = true, mensaje = m.Mensaje })
                 : Results.Ok(new { activo = false, mensaje = (string?)null }));

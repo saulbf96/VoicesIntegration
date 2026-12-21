@@ -108,7 +108,7 @@ export interface Mantenimiento {
 }
 
 // GET /api/reportes/faltantes?dias=N
-export type EstadoDia = 'COMPLETO' | 'FALTA_SUBIR' | 'FALTA_INSERTAR' | 'RECUPERANDO' | 'ESPERANDO_BANDEJA' | 'HOY';
+export type EstadoDia = 'COMPLETO' | 'FALTA_SUBIR' | 'FALTA_INSERTAR' | 'RECUPERANDO' | 'ESPERANDO_BANDEJA' | 'SIN_DATOS' | 'HOY';
 
 export interface CanalDia {
   canal: Canal;

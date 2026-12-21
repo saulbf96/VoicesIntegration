@@ -12,7 +12,7 @@ import {
 } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { confirmar } from '../../compartido/confirmar';
-import { diaSemana, fmt, fmtDia, fmtFecha, fmtHora12, mensajeError, nombreCorto, numerosEnTexto, paginas } from '../../core/formato';
+import { diaSemana, fmt, fmtDia, fmtFecha, fmtHora12, fmtPeso, mensajeError, nombreCorto, numerosEnTexto, paginas } from '../../core/formato';
 import { Faltantes, Mantenimiento, Pagina, Recuperacion, ResumenDia } from '../../core/modelos';
 import { SesionService } from '../../core/sesion.service';
 import { AsistenteCarga, DatosAsistente } from './asistente-carga/asistente-carga';
@@ -32,7 +32,6 @@ const SIN_FILTROS: Omit<Filtros, 'size'> = { desde: null, hasta: null, tipo: 'al
     FormsModule, MatTabsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatDatepickerModule,
     LucideUpload, LucideRefreshCw, LucideSearch, LucideChevronLeft, LucideChevronRight, LucideX, DiasMes,
   ],
-  providers: [CargaService],
   templateUrl: './recuperar.html',
   styleUrl: './recuperar.scss',
 })
@@ -45,6 +44,7 @@ export class RecuperarPage implements OnInit {
 
   protected readonly fmt = fmt;
   protected readonly fmtDia = fmtDia;
+  protected readonly fmtPeso = fmtPeso;
   protected readonly fmtFecha = fmtFecha;
   protected readonly fmtHora12 = fmtHora12;
   protected readonly diaSemana = diaSemana;
@@ -91,7 +91,8 @@ export class RecuperarPage implements OnInit {
 
   constructor() {
     const t = setInterval(() => void this.cargarMant(), 30000);
-    inject(DestroyRef).onDestroy(() => { clearInterval(t); clearTimeout(this.qT); });
+    this.carga.entrar();
+    inject(DestroyRef).onDestroy(() => { clearInterval(t); clearTimeout(this.qT); this.carga.salir(); });
 
     // Cuando una carga cambia de estado (terminó, se revisó, se canceló) se recargan la tabla y los faltantes
     effect(() => {
@@ -175,6 +176,14 @@ export class RecuperarPage implements OnInit {
     setTimeout(() => document.getElementById('carga-activa')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
+  // "Insertar faltantes" de la tabla: abre el detalle y pide la confirmación (antes solo abría el detalle)
+  protected async insertarDesdeTabla(j: Job): Promise<void> {
+    this.aviso.set(null);
+    await this.verDetalle(j);
+    const actual = this.carga.job();
+    if (actual?.id === j.id && puedeInsertar(actual)) await this.insertar();
+  }
+
   /* ---------- Últimos 7 días para las tarjetas del asistente ---------- */
   protected async cargarFaltantes(): Promise<void> {
     try { this.faltantes.set(await firstValueFrom(this.http.get<Faltantes>(API.faltantes(7)))); }
@@ -184,7 +193,12 @@ export class RecuperarPage implements OnInit {
   /* ---------- Asistente ---------- */
   protected abrirAsistente(tipo?: Tipo, dia?: string, resumen?: ResumenDia[]): void {
     if (!this.puedeSubir()) return;
+    if (this.carga.subiendo()) {
+      this.aviso.set({ titulo: 'Ya se está subiendo un archivo', texto: 'Espera a que termine o cancela esa subida para cargar otro.' });
+      return;
+    }
     this.aviso.set(null);
+    this.carga.errorSubida.set(null);
     const data: DatosAsistente = { dias: this.faltantes()?.dias ?? [], tipo, dia, resumen };
     const ref = this.dialog.open(AsistenteCarga, {
       data, width: '640px', maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100vh - 24px)', injector: this.injector, autoFocus: 'first-tabbable',
@@ -195,6 +209,18 @@ export class RecuperarPage implements OnInit {
 
   protected volverASubir(j: Job): void {
     this.abrirAsistente(j.tipo, j.fechaMin ? ISO(new Date(j.fechaMin)) : undefined);
+  }
+
+  /* ---------- Subida en segundo plano ---------- */
+  // Con el asistente abierto el avance se ve ahí; al cerrarlo se ve en la página
+  protected readonly pctSubida = computed(() => { const s = this.carga.subida(); return s.total ? Math.min(100, Math.floor(s.hechos * 100 / s.total)) : 0; });
+
+  protected async cancelarSubida(): Promise<void> {
+    if (!await confirmar(this.dialog, {
+      titulo: '¿Cancelar la subida?', texto: 'El archivo no se guarda. Para recuperarlo habrá que volver a subirlo.',
+      ok: 'Sí, cancelar', cancelar: 'No, continuar', peligro: true,
+    })) return;
+    this.carga.cancelarSubida();
   }
 
   /* ---------- Carga activa: insertar / detener / cancelar ---------- */

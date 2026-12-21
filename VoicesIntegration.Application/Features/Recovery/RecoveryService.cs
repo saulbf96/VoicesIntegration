@@ -18,14 +18,17 @@ public sealed class RecoveryService(IRecoveryRepository repository, IRecoveryFil
 
     public const int BatchSize = 10_000;
 
-    public const int BatchSizeRapido = 20_000;
+    public const int BatchSizeRapido = 80_000;
 
     public const int RapidoSiBandejaMenorA = 2_000;
 
     // Deja pasar los webhooks entre lote y lote
     public static readonly TimeSpan PausaEntreLotes = TimeSpan.FromMilliseconds(50);
 
-    public const int BulkWorkers = 2;
+    public const int BulkWorkers = 3;
+
+    // Desde aqui conviene armar la carga en tablas aparte y enchufarla completa
+    public const int PiezasDesde = 200_000;
 
     public const int MaxMissingInMemory = 6_000_000;
 
@@ -113,16 +116,24 @@ public sealed class RecoveryService(IRecoveryRepository repository, IRecoveryFil
                 if (path is null || !File.Exists(path))
                     throw new DomainException("Ya no está el archivo en el servidor (se borra a los 2 días). Vuelve a subirlo.");
 
-                IdentifierSet? only = faltantes <= MaxMissingInMemory
-                    ? await ReintentarAsync(jobId, "buscar faltantes", () => repository.GetMissingIdsAsync(jobId, ct), ct)
-                    : null;
                 logger.LogInformation("Recuperación {JobId}: empieza a insertar (bandeja del webhook: {Pendientes} pendientes; el modo se decide bloque por bloque)",
                     jobId, inbox.GetStatus().Pending);
                 await ReintentarAsync(jobId, "actualizar avance", () => repository.UpdateAsync(jobId, null, null, $"Insertando: 0 de {faltantes:N0}", ct), ct);
                 await ReintentarAsync(jobId, "preparar inserción", () => repository.InsertBatchAsync(jobId, -1, ct), ct);
-                await LoadAndInsertAsync(jobId, path, only, job?.Corte, ct);
+                if (faltantes >= PiezasDesde)
+                {
+                    // Todo o nada: si la conexion se cae, el intento siguiente empieza limpio
+                    await ReintentarAsync(jobId, "insertar por piezas", () => InsertarPorPiezasAsync(jobId, path, faltantes, job?.Corte, ct), ct);
+                }
+                else
+                {
+                    var only = await ReintentarAsync(jobId, "buscar faltantes", () => repository.GetMissingIdsAsync(jobId, ct), ct);
+                    await LoadAndInsertAsync(jobId, path, only, job?.Corte, ct);
+                }
                 // Si un corte del 205 impidio sumar algun bloque, el numero queda bien
-                await ReintentarAsync(jobId, "recontar insertadas", () => repository.RecountInsertedAsync(jobId, ct), ct);
+                job = await ReintentarAsync(jobId, "leer la carga", () => repository.GetAsync(jobId, ct), ct);
+                if (job?.Insertadas != job?.Faltantes)
+                    await ReintentarAsync(jobId, "recontar insertadas", () => repository.RecountInsertedAsync(jobId, ct), ct);
             }
 
             await ReintentarAsync(jobId, "actualizar avance", () => repository.UpdateAsync(jobId, null, null, "Completando a_num y limpiando...", ct), ct);
@@ -180,13 +191,39 @@ public sealed class RecoveryService(IRecoveryRepository repository, IRecoveryFil
         catch (Exception ex) { logger.LogWarning("No se pudo avisar por correo: {Error}", ex.Message); }
     }
 
-    // Lector -> cargadores en paralelo -> insertador
+    private async Task InsertarPorPiezasAsync(Guid jobId, string path, int faltantes, DateTime? corte, CancellationToken ct)
+    {
+        // Con mas de 6 millones no se guardan en memoria: SQL quita las que ya estaban antes de enchufar
+        var only = faltantes <= MaxMissingInMemory ? await repository.GetMissingIdsAsync(jobId, ct) : null;
+        var sumadas = 0;
+
+        await repository.InsertPiecesAsync(jobId, FilasAsync(ct), async leidas =>
+        {
+            await EsperarSiElWebhookVaAtrasadoAsync(jobId, ct);
+            var hasta = Math.Min(leidas, faltantes);
+            if (hasta > sumadas) await repository.AddInsertedAsync(jobId, hasta - sumadas, ct);
+            sumadas = Math.Max(sumadas, hasta);
+            await repository.UpdateAsync(jobId, null, null, $"Insertando: {hasta:N0} de {faltantes:N0}", ct);
+        }, () => repository.UpdateAsync(jobId, null, null, "Ordenando y revisando que no haya repetidas...", ct), ct);
+
+        async IAsyncEnumerable<RecoveryRow> FilasAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+        {
+            await foreach (var row in reader.ReadAsync(path, light: false, only is null ? null : only.Remove, token))
+            {
+                if (row.SipCode is null && row.DialedAt is null && row.FailedAt is null) continue;
+                // Mismo corte que al revisar: lo de hoy no se inserta (el webhook lo guarda)
+                if (corte is { } c && RecoveryDateFilter.FechaLlamada(row) >= c) continue;
+                yield return row;
+            }
+        }
+    }
+
+    // Lector -> cargadores en paralelo (cada uno guarda su bloque)
     private async Task LoadAndInsertAsync(Guid jobId, string path, IdentifierSet? only, DateTime? corte, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var token = cts.Token;
         var porCargar = Channel.CreateBounded<(int Lote, List<RecoveryRow> Rows)>(new BoundedChannelOptions(1) { SingleWriter = true });
-        var porInsertar = Channel.CreateBounded<int>(new BoundedChannelOptions(BulkWorkers) { SingleReader = true });
 
         async Task Guard(Func<Task> work)
         {
@@ -200,7 +237,7 @@ public sealed class RecoveryService(IRecoveryRepository repository, IRecoveryFil
             {
                 int Tamano() => inbox.GetStatus().Pending < RapidoSiBandejaMenorA ? BatchSizeRapido : BatchSize;
                 var tam = Tamano();
-                logger.LogInformation("Recuperación {JobId}: modo {Modo}", jobId, tam == BatchSizeRapido ? "RÁPIDO (bloques de 20,000)" : "con campañas (bloques de 10,000)");
+                logger.LogInformation("Recuperación {JobId}: modo {Modo}", jobId, tam == BatchSizeRapido ? "RÁPIDO (bloques de 80,000)" : "con campañas (bloques de 10,000)");
                 var batch = new List<RecoveryRow>(tam);
                 var seenInBatch = new IdentifierSet();
                 var lote = 0;
@@ -229,7 +266,7 @@ public sealed class RecoveryService(IRecoveryRepository repository, IRecoveryFil
                     tam = Tamano();
                     if (tam != antes)
                         logger.LogInformation("Recuperación {JobId}: cambia a modo {Modo}", jobId,
-                            tam == BatchSizeRapido ? "RÁPIDO (bloques de 20,000: la bandeja está vacía)" : "con campañas (bloques de 10,000)");
+                            tam == BatchSizeRapido ? "RÁPIDO (bloques de 80,000: la bandeja está vacía)" : "con campañas (bloques de 10,000)");
                     batch = new List<RecoveryRow>(tam);
                     seenInBatch.Clear();
                 }
@@ -238,50 +275,25 @@ public sealed class RecoveryService(IRecoveryRepository repository, IRecoveryFil
             finally { porCargar.Writer.TryComplete(); }
         }), token);
 
+        // Cada cargador arma su bloque y lo guarda; si se repite por un corte, no se duplica nada
         var cargadores = Enumerable.Range(0, BulkWorkers).Select(_ => Task.Run(() => Guard(async () =>
         {
             await foreach (var (lote, rows) in porCargar.Reader.ReadAllAsync(token))
             {
-                if (only is not null)
-                {
-                    await EsperarSiElWebhookVaAtrasadoAsync(jobId, token);
-                    // Si el bloque si se guardo pero se perdio la respuesta, el reintento choca con llave repetida
-                    // y se va por el camino seguro (SP 20): no se duplica nada.
-                    if (await ReintentarAsync(jobId, $"insertar bloque {lote}", () => repository.BulkInsertFinalAsync(jobId, rows, token), token))
-                    {
-                        await ReintentarAsync(jobId, "sumar insertadas", () => repository.AddInsertedAsync(jobId, rows.Count, token), token);
-                        if (inbox.GetStatus().Pending >= RapidoSiBandejaMenorA) await Task.Delay(PausaEntreLotes, token);
-                        continue;
-                    }
-                }
-                await ReintentarAsync(jobId, $"cargar bloque {lote}", () => repository.BulkLoadBatchAsync(jobId, lote, rows, token), token);
-                await porInsertar.Writer.WriteAsync(lote, token);
+                await ReintentarAsync(jobId, $"insertar bloque {lote}",
+                    () => repository.InsertBlockAsync(jobId, rows, () => EsperarSiElWebhookVaAtrasadoAsync(jobId, token), token), token);
+                if (inbox.GetStatus().Pending >= RapidoSiBandejaMenorA) await Task.Delay(PausaEntreLotes, token);
             }
         }), token)).ToArray();
 
-        var cierre = Task.Run(async () =>
-        {
-            try { await Task.WhenAll(cargadores); } finally { porInsertar.Writer.TryComplete(); }
-        }, CancellationToken.None);
-
-        var insertador = Task.Run(() => Guard(async () =>
-        {
-            await foreach (var lote in porInsertar.Reader.ReadAllAsync(token))
-            {
-                await EsperarSiElWebhookVaAtrasadoAsync(jobId, token);
-                await ReintentarAsync(jobId, $"insertar bloque {lote}", () => repository.InsertBatchAsync(jobId, lote, token), token);
-                if (inbox.GetStatus().Pending >= RapidoSiBandejaMenorA) await Task.Delay(PausaEntreLotes, token);
-            }
-        }), token);
-
-        var todas = new[] { lector, cierre, insertador };
+        var todas = cargadores.Prepend(lector).ToArray();
         try
         {
             await Task.WhenAll(todas);
         }
         catch
         {
-            var real = todas.Concat(cargadores).Where(t => t.IsFaulted).SelectMany(t => t.Exception!.InnerExceptions)
+            var real = todas.Where(t => t.IsFaulted).SelectMany(t => t.Exception!.InnerExceptions)
                 .FirstOrDefault(e => e is not OperationCanceledException);
             if (real is not null) throw real;
             throw;
