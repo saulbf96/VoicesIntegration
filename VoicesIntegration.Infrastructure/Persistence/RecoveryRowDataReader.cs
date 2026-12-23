@@ -7,16 +7,16 @@ namespace VoicesIntegration.Infrastructure.Persistence;
 // Filas al vuelo para SqlBulkCopy sin cargar todo en memoria
 internal sealed class RecoveryRowDataReader : DbDataReader
 {
-    internal static readonly string[] LightColumns = ["JOB_ID", "LOTE", "identifier", "sip_code", "dialed_at", "failed_at", "a_num"];
+    internal static readonly string[] LightColumns = ["JOB_ID", "LOTE", "identifier", "sip_code", "dialed_at", "failed_at"];
     internal static readonly string[] FullColumns =
     [
-        "JOB_ID", "LOTE", "identifier", "campaign_id", "campaign_name", "channel", "phone_number", "type", "data", "message",
-        "call_attempts", "duration_minutes", "duration_seconds", "duration_transfer_minutes", "duration_transfer_seconds",
-        "credits", "dialed_at", "failed_at", "sip_code", "sip_description", "transfer", "sip_code_transfer",
-        "sip_description_transfer", "a_num"
+        "JOB_ID", "LOTE", "identifier", "campaign_name", "phone_number", "type", "data", "message",
+        "call_attempts", "duration_minutes", "duration_seconds", "credits", "dialed_at", "failed_at",
+        "transfer", "sip_description_transfer", "sip_code"
     ];
+    // sip_code va al final de FullColumns: la tabla final no lo guarda, solo el status que sale de el
     internal static readonly string[] FinalColumns =
-        [.. FullColumns.Skip(2), "status", "ORIGEN", "FECHA_REGISTRO", "FECHA_ULTIMO_EVENTO", "FECHA_ACTUALIZACION", "JOB_ID"];
+        [.. FullColumns.Skip(2).SkipLast(1), "status", "ORIGEN", "FECHA_REGISTRO", "FECHA_ULTIMO_EVENTO", "FECHA_ACTUALIZACION", "JOB_ID"];
     internal const int TamanoLigero = 50_000;
 
     private enum Mode { Light, Full, Final }
@@ -66,12 +66,12 @@ internal sealed class RecoveryRowDataReader : DbDataReader
         {
             object? f = ordinal switch
             {
-                22 => r.SipCode == 200 ? "SENT" : "FAILED",
-                23 => "RECUPERACION",
-                24 or 26 => _nowMx,
-                25 => r.FailedAt ?? r.DialedAt,
-                27 => _jobId,
-                18 => r.Transfer ?? false,
+                14 => r.SipCode == 200 ? "SENT" : "FAILED",
+                15 => "RECUPERACION",
+                16 or 18 => _nowMx,
+                17 => r.FailedAt ?? r.DialedAt,
+                19 => _jobId,
+                12 => r.Transfer ?? false,
                 _ => FullValue(r, ordinal + 2)
             };
             return f ?? DBNull.Value;
@@ -82,7 +82,7 @@ internal sealed class RecoveryRowDataReader : DbDataReader
             ? FullValue(r, ordinal)
             : ordinal switch
             {
-                2 => r.Identifier, 3 => r.SipCode, 4 => r.DialedAt, 5 => r.FailedAt, 6 => r.ANum,
+                2 => r.Identifier, 3 => r.SipCode, 4 => r.DialedAt, 5 => r.FailedAt,
                 _ => throw new IndexOutOfRangeException()
             };
         return v ?? DBNull.Value;
@@ -90,18 +90,16 @@ internal sealed class RecoveryRowDataReader : DbDataReader
 
     private static object? FullValue(RecoveryRow r, int ordinal) => ordinal switch
     {
-        2 => r.Identifier, 3 => r.CampaignId, 4 => r.CampaignName, 5 => r.Channel, 6 => r.PhoneNumber, 7 => r.Type,
-        8 => r.Data, 9 => r.Message, 10 => r.CallAttempts, 11 => r.DurationMinutes, 12 => r.DurationSeconds,
-        13 => r.DurationTransferMinutes, 14 => r.DurationTransferSeconds, 15 => r.Credits, 16 => r.DialedAt, 17 => r.FailedAt,
-        18 => r.SipCode, 19 => r.SipDescription, 20 => r.Transfer, 21 => r.SipCodeTransfer, 22 => r.SipDescriptionTransfer,
-        23 => r.ANum,
+        2 => r.Identifier, 3 => r.CampaignName, 4 => r.PhoneNumber, 5 => r.Type, 6 => r.Data, 7 => r.Message,
+        8 => r.CallAttempts, 9 => r.DurationMinutes, 10 => r.DurationSeconds, 11 => r.Credits, 12 => r.DialedAt, 13 => r.FailedAt,
+        14 => r.Transfer, 15 => r.SipDescriptionTransfer, 16 => r.SipCode,
         _ => throw new IndexOutOfRangeException()
     };
 
     public override Type GetFieldType(int ordinal)
     {
         if (_mode == Mode.Final)
-            return ordinal switch { 22 or 23 => typeof(string), 24 or 25 or 26 => typeof(DateTime), 27 => typeof(Guid), _ => FullType(ordinal + 2) };
+            return ordinal switch { 14 or 15 => typeof(string), 16 or 17 or 18 => typeof(DateTime), 19 => typeof(Guid), _ => FullType(ordinal + 2) };
         if (ordinal == 0) return typeof(Guid);
         if (ordinal == 1) return typeof(int);
         if (_mode == Mode.Light) return ordinal switch { 3 => typeof(int), 4 or 5 => typeof(DateTime), _ => typeof(string) };
@@ -110,8 +108,8 @@ internal sealed class RecoveryRowDataReader : DbDataReader
 
     private static Type FullType(int ordinal) => ordinal switch
     {
-        10 or 11 or 12 or 13 or 14 or 18 or 21 => typeof(int), 15 => typeof(decimal),
-        16 or 17 => typeof(DateTime), 20 => typeof(bool), _ => typeof(string)
+        8 or 9 or 10 or 16 => typeof(int), 11 => typeof(decimal),
+        12 or 13 => typeof(DateTime), 14 => typeof(bool), _ => typeof(string)
     };
 
     public override int FieldCount => _columns.Length;

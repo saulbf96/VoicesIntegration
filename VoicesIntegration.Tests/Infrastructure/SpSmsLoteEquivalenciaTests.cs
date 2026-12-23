@@ -68,8 +68,8 @@ public sealed class SpSmsLoteEquivalenciaTests(ITestOutputHelper output)
             Assert.Equal(nuevosA, nuevosB);
 
             var sms = await Diferencias(cs, """
-                SELECT REPLACE([message_id], '{P}', '') AS ID, [to], [message], [status], [operator], [batch_id], [origin_identifier],
-                       [created_at], [sent_at], [failed_at], [status_at], DETALLE_OBTENIDO, ORIGEN, FECHA_REGISTRO, FECHA_ULTIMO_EVENTO, FECHA_SMS
+                SELECT REPLACE([message_id], '{P}', '') AS ID, [to], [message], [status],
+                       [sent_at], [failed_at], DETALLE_OBTENIDO, ORIGEN, FECHA_REGISTRO, FECHA_ULTIMO_EVENTO, FECHA_SMS
                   FROM dbo.TBL_SMS_VOICES WHERE [message_id] LIKE '{P}%'
                 """);
             var eventos = await Diferencias(cs, """

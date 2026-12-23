@@ -191,8 +191,8 @@ internal sealed class CsvRecoveryFileReader : IRecoveryFileReader
 
     private sealed class Columnas
     {
-        public readonly int Id, CampId, CampName, Channel, Phone, Type, Data, Msg, Attempts, DurMin, DurSec, TrMin, TrSec, Credits,
-            Dialed, Failed, Sip, SipDesc, Transfer, SipTr, SipTrDesc, ANum;
+        public readonly int Id, CampName, Phone, Type, Data, Msg, Attempts, DurMin, DurSec, Credits,
+            Dialed, Failed, Sip, Transfer, SipTrDesc;
 
         public Columnas(List<string> header)
         {
@@ -201,12 +201,12 @@ internal sealed class CsvRecoveryFileReader : IRecoveryFileReader
                 throw new DomainException("El archivo no parece el reporte de LLAMADAS (Blaster) de Voices. ¿Elegiste el tipo correcto? Faltan columnas: " + string.Join(", ", missing));
 
             int I(string name) => header.IndexOf(name);
-            Id = I("identifier"); CampId = I("campaign_id"); CampName = I("campaign_name"); Channel = I("channel");
+            Id = I("identifier"); CampName = I("campaign_name");
             Phone = I("phone_number"); Type = I("type"); Data = I("data"); Msg = I("message"); Attempts = I("call_attempts");
-            DurMin = I("duration_minutes"); DurSec = I("duration_seconds"); TrMin = I("duration_transfer_minutes");
-            TrSec = I("duration_transfer_seconds"); Credits = I("credits"); Dialed = I("dialed_at"); Failed = I("failed_at");
-            Sip = I("sip_code"); SipDesc = I("sip_description"); Transfer = I("transfer"); SipTr = I("sip_code_transfer");
-            SipTrDesc = I("sip_description_transfer"); ANum = I("a_num");
+            DurMin = I("duration_minutes"); DurSec = I("duration_seconds");
+            Credits = I("credits"); Dialed = I("dialed_at"); Failed = I("failed_at");
+            Sip = I("sip_code"); Transfer = I("transfer");
+            SipTrDesc = I("sip_description_transfer");
         }
     }
 
@@ -224,17 +224,14 @@ internal sealed class CsvRecoveryFileReader : IRecoveryFileReader
 
             if (light)
             {
-                filas.Add(new RecoveryRow(Cut(id, 100)!, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                    DialedAt: Date(F(k.Dialed)), FailedAt: Date(F(k.Failed)), SipCode: Int(F(k.Sip)), null, null, null, null,
-                    ANum: Cut(F(k.ANum), 20)));
+                filas.Add(new RecoveryRow(Cut(id, 100)!, null, null, null, null, null, null, null, null, null,
+                    DialedAt: Date(F(k.Dialed)), FailedAt: Date(F(k.Failed)), SipCode: Int(F(k.Sip)), null, null));
                 continue;
             }
 
             filas.Add(new RecoveryRow(
                 Identifier: Cut(id, 100)!,
-                CampaignId: Cut(F(k.CampId), 50),
                 CampaignName: Cut(F(k.CampName), 300),
-                Channel: Cut(F(k.Channel), 20),
                 PhoneNumber: Cut(F(k.Phone), 20),
                 Type: Cut(F(k.Type), 20),
                 Data: Persistence.DatoCliente.Reducir(Empty(F(k.Data))),
@@ -242,17 +239,12 @@ internal sealed class CsvRecoveryFileReader : IRecoveryFileReader
                 CallAttempts: Int(F(k.Attempts)),
                 DurationMinutes: Int(F(k.DurMin)),
                 DurationSeconds: Int(F(k.DurSec)),
-                DurationTransferMinutes: Int(F(k.TrMin)),
-                DurationTransferSeconds: Int(F(k.TrSec)),
                 Credits: Dec(F(k.Credits)),
                 DialedAt: Date(F(k.Dialed)),
                 FailedAt: Date(F(k.Failed)),
                 SipCode: Int(F(k.Sip)),
-                SipDescription: Cut(F(k.SipDesc), 200),
                 Transfer: Bool(F(k.Transfer)),
-                SipCodeTransfer: Int(F(k.SipTr)),
-                SipDescriptionTransfer: Cut(F(k.SipTrDesc), 200),
-                ANum: Cut(F(k.ANum), 20)));
+                SipDescriptionTransfer: Cut(F(k.SipTrDesc), 200)));
         }
         return filas;
     }

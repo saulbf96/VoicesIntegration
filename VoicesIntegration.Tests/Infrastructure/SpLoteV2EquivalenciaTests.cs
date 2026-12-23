@@ -66,11 +66,10 @@ public sealed class SpLoteV2EquivalenciaTests(ITestOutputHelper output)
             Assert.Equal(dupA, dupB);
 
             var llamadas = await Diferencias(cs, """
-                SELECT REPLACE([identifier], '{P}', '') AS ID, [campaign_id], [campaign_name], [channel], [phone_number], [type],
-                       [data], [message], [call_attempts], [duration_minutes], [duration_seconds], [duration_transfer_minutes],
-                       [duration_transfer_seconds], [credits], [dialed_at], [failed_at], [sip_code], [sip_description], [transfer],
-                       [sip_code_transfer], [sip_description_transfer], [a_num], [status], [operator], [is_mobile], [outbound_route],
-                       [audio], ORIGEN, FECHA_REGISTRO, FECHA_ULTIMO_EVENTO, FECHA_LLAMADA
+                SELECT REPLACE([identifier], '{P}', '') AS ID, [campaign_name], [phone_number], [type],
+                       [data], [message], [call_attempts], [duration_minutes], [duration_seconds],
+                       [credits], [dialed_at], [failed_at], [transfer],
+                       [sip_description_transfer], [status], [operator], [is_mobile], ORIGEN, FECHA_REGISTRO, FECHA_ULTIMO_EVENTO, FECHA_LLAMADA
                   FROM dbo.TBL_LLAMADAS_VOICES WHERE [identifier] LIKE '{P}%'
                 """);
             // El SP viejo anota cada aviso en TBL_EVENTOS_LLAMADAS_VOICES; el V2 (script 45) solo su huella

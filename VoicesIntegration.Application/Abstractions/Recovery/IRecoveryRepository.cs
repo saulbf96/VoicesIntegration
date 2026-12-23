@@ -36,9 +36,7 @@ public sealed record SmsRecoveryRow(
 
 public sealed record RecoveryRow(
     string Identifier,
-    string? CampaignId,
     string? CampaignName,
-    string? Channel,
     string? PhoneNumber,
     string? Type,
     string? Data,
@@ -46,17 +44,12 @@ public sealed record RecoveryRow(
     int? CallAttempts,
     int? DurationMinutes,
     int? DurationSeconds,
-    int? DurationTransferMinutes,
-    int? DurationTransferSeconds,
     decimal? Credits,
     DateTime? DialedAt,
     DateTime? FailedAt,
-    int? SipCode,
-    string? SipDescription,
+    int? SipCode,               // no se guarda: con el se decide SENT o FAILED
     bool? Transfer,
-    int? SipCodeTransfer,
-    string? SipDescriptionTransfer,
-    string? ANum);
+    string? SipDescriptionTransfer);
 
 public sealed record RecoveryJob
 {
