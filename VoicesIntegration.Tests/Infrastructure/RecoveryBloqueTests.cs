@@ -9,9 +9,9 @@ namespace VoicesIntegration.Tests.Infrastructure;
 // Necesita una base de PRUEBAS vacia en VOICES_PRUEBA_BLOQUE; sin la variable no hace nada
 public sealed class RecoveryBloqueTests(ITestOutputHelper output)
 {
-    private const string Columnas = "[identifier],[campaign_id],[campaign_name],[channel],[phone_number],[type],[data],[message],[call_attempts]," +
-        "[duration_minutes],[duration_seconds],[duration_transfer_minutes],[duration_transfer_seconds],[credits],[dialed_at],[failed_at],[sip_code]," +
-        "[sip_description],[transfer],[sip_code_transfer],[sip_description_transfer],[a_num],[status],ORIGEN,FECHA_ULTIMO_EVENTO,FECHA_LLAMADA";
+    private const string Columnas = "[identifier],[campaign_name],[phone_number],[type],[data],[message],[call_attempts]," +
+        "[duration_minutes],[duration_seconds],[credits],[dialed_at],[failed_at]," +
+        "[transfer],[sip_description_transfer],[status],ORIGEN,FECHA_ULTIMO_EVENTO,FECHA_LLAMADA";
 
     [Fact]
     public async Task El_bloque_guarda_lo_mismo_que_el_lote_y_no_duplica()
@@ -108,7 +108,7 @@ public sealed class RecoveryBloqueTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task La_limpieza_completa_a_num_y_no_toca_otra_carga()
+    public async Task La_limpieza_cierra_y_no_toca_otra_carga()
     {
         var cs = Environment.GetEnvironmentVariable("VOICES_PRUEBA_BLOQUE");
         if (string.IsNullOrWhiteSpace(cs)) { output.WriteLine("Sin VOICES_PRUEBA_BLOQUE: no se prueba."); return; }
@@ -119,9 +119,8 @@ public sealed class RecoveryBloqueTests(ITestOutputHelper output)
         async IAsyncEnumerable<RecoveryRow> Filas(IEnumerable<RecoveryRow> l) { foreach (var f in l) { await Task.Yield(); yield return f; } }
         const string Contar = "SELECT COUNT(*) FROM dbo.TBL_RECUPERACION_DETALLE_VOICES WHERE JOB_ID = ";
 
-        // 0-99 ya las tenia el webhook (la 0 sin a_num y la 1 repetida); 100-199 quedan en recuperadas
+        // 0-99 ya las tenia el webhook (la 1 repetida); 100-199 quedan en recuperadas
         var filas = Enumerable.Range(0, 200).Select(Fila).ToList();
-        filas[0] = filas[0] with { ANum = null };
         filas.Add(filas[1]);
         foreach (var f in filas.Take(100)) await Correr(c, $"INSERT dbo.TBL_LLAMADAS_VOICES ([identifier]) VALUES ('{f.Identifier}')");
 
@@ -132,8 +131,7 @@ public sealed class RecoveryBloqueTests(ITestOutputHelper output)
         Assert.Equal(100, await repo.InsertBlockAsync(esta, filas.Take(200).ToList(), () => Task.CompletedTask, default));
         await repo.InsertMissingAsync(esta, default);
 
-        Assert.Equal(99, await Escalar(c, $"SELECT COUNT(*) FROM dbo.TBL_COMPLEMENTO_LLAMADAS_VOICES WHERE JOB_ID = '{esta}' AND [a_num] = '5512345678'"));
-        Assert.Equal(1, await Escalar(c, $"SELECT COUNT(*) FROM dbo.TBL_RECUPERACIONES_VOICES WHERE JOB_ID = '{esta}' AND ESTADO = 'TERMINADO' AND INSERTADAS = 100 AND A_NUM_ACTUALIZADOS = 99"));
+        Assert.Equal(1, await Escalar(c, $"SELECT COUNT(*) FROM dbo.TBL_RECUPERACIONES_VOICES WHERE JOB_ID = '{esta}' AND ESTADO = 'TERMINADO' AND INSERTADAS = 100"));
         Assert.Equal(0, await Escalar(c, $"{Contar}'{esta}'"));
         Assert.Equal(50, await Escalar(c, $"{Contar}'{otra}'"));
 
@@ -144,10 +142,10 @@ public sealed class RecoveryBloqueTests(ITestOutputHelper output)
     }
 
     private static RecoveryRow Fila(int i) => new(
-        Guid.NewGuid().ToString(), "c" + i % 5, "CAMPAÑA Ñandú " + i % 5, "BLASTER", "5512345678", "MOVIL",
-        i % 7 == 0 ? null : "{\"a\":\"é" + i + "\"}", i % 11 == 0 ? null : new string('m', i % 5000), 1, 0, i % 60, null, null, 0.5m,
+        Guid.NewGuid().ToString(), "CAMPAÑA Ñandú " + i % 5, "5512345678", "MOVIL",
+        i % 7 == 0 ? null : "{\"a\":\"é" + i + "\"}", i % 11 == 0 ? null : new string('m', i % 5000), 1, 0, i % 60, 0.5m,
         i % 4 == 0 ? null : new DateTime(2026, 11, 2, 9, 0, 0).AddMilliseconds(i), i % 4 == 0 ? new DateTime(2026, 11, 2, 9, 0, 0).AddSeconds(i) : null,
-        i % 3 == 0 ? 200 : 486, "Busy Here", i % 13 == 0 ? true : i % 2 == 0 ? false : null, i % 13 == 0 ? 200 : null, null, "5512345678");
+        i % 3 == 0 ? 200 : 486, i % 13 == 0 ? true : i % 2 == 0 ? false : null, i % 13 == 0 ? "Exitoso" : null);
 
     private static async Task<Guid> Trabajo(SqlConnection c, int faltantes)
     {

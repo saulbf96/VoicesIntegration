@@ -87,7 +87,7 @@ export function mensajeJob(j: Job): Mensaje {
   }
   if (j.estado === 'REVISADO' && (j.omitidas ?? 0) > 0) t += ` Se omitieron ${fmt(j.omitidas)} de hoy (desde ${fmtFecha(j.corte)}): las guarda el webhook.`;
   else if (j.estado === 'TERMINADO') {
-    t = `${insertadasTexto(j, j.insertadas)} · ${j.tipo === 'sms' ? 'número y texto' : 'a_num'} completado en ${fmt(j.aNum)}.`;
+    t = `${insertadasTexto(j, j.insertadas)}${j.tipo === 'sms' ? ` · número y texto completado en ${fmt(j.aNum)}` : ''}.`;
     clase = 'ok';
   }
   else if (j.estado === 'ERROR') clase = 'error';

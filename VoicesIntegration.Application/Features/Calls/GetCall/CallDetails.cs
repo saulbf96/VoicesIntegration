@@ -4,10 +4,7 @@ public sealed record CallDetails
 {
     public string MessageId { get; init; } = string.Empty;
     public string? PhoneNumber { get; init; }
-    public string? OutboundRoute { get; init; }
     public string? LastStatus { get; init; }
-    public int? LastSipCode { get; init; }
-    public string? LastSipDescription { get; init; }
     public int? LastDurationMinutes { get; init; }
     public int? LastDurationSeconds { get; init; }
     public bool WasTransferred { get; init; }

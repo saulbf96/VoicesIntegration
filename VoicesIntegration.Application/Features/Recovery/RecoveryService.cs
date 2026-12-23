@@ -136,11 +136,11 @@ public sealed class RecoveryService(IRecoveryRepository repository, IRecoveryFil
                     await ReintentarAsync(jobId, "recontar insertadas", () => repository.RecountInsertedAsync(jobId, ct), ct);
             }
 
-            await ReintentarAsync(jobId, "actualizar avance", () => repository.UpdateAsync(jobId, null, null, "Completando a_num y limpiando...", ct), ct);
-            await ReintentarAsync(jobId, "completar a_num", () => repository.InsertMissingAsync(jobId, ct), ct);
+            await ReintentarAsync(jobId, "actualizar avance", () => repository.UpdateAsync(jobId, null, null, "Limpiando...", ct), ct);
+            await ReintentarAsync(jobId, "limpiar y cerrar", () => repository.InsertMissingAsync(jobId, ct), ct);
             job = await ReintentarAsync(jobId, "leer la carga", () => repository.GetAsync(jobId, ct), ct);
-            logger.LogInformation("Recuperación {JobId}: {Insertadas} insertadas, a_num completado en {ANum}, en {Segundos:N0} s",
-                jobId, job?.Insertadas, job?.ANumActualizados, sw.Elapsed.TotalSeconds);
+            logger.LogInformation("Recuperación {JobId}: {Insertadas} insertadas, en {Segundos:N0} s",
+                jobId, job?.Insertadas, sw.Elapsed.TotalSeconds);
             if (path is not null) TryDelete(path);
             await AvisarAsync(jobId, $"Recuperación terminada: {job?.Insertadas:N0} llamadas insertadas",
                 $"Archivo: {job?.Archivo}\n" +

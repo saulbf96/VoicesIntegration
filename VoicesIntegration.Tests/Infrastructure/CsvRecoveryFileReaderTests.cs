@@ -32,12 +32,11 @@ public sealed class CsvRecoveryFileReaderTests : IDisposable
         Assert.Equal(200, r1.SipCode);
         Assert.False(r1.Transfer);
         Assert.Null(r1.SipDescriptionTransfer);
-        Assert.Equal("5512345678", r1.ANum);
 
         var r2 = rows[1];
         Assert.True(r2.Transfer);
-        Assert.Equal(200, r2.SipCodeTransfer);
-        Assert.Equal(9, r2.DurationTransferSeconds);
+        Assert.Equal("Exitoso", r2.SipDescriptionTransfer);
+        Assert.Equal(10, r2.DurationSeconds);
         Assert.Null(rows[2].SipCode);
     }
 
