@@ -109,9 +109,9 @@ public sealed class RecoveryBulkMedicionTests(ITestOutputHelper output)
     {
         var data = "{" + string.Join(",", Enumerable.Range(0, 20).Select(k => $"\"campo{k}\":\"{new string((char)('a' + r.Next(26)), 60)}\"")) + "}";
         var dial = new DateTime(2026, 11, 7, 8, 0, 0).AddSeconds(r.Next(50_000));
-        return new RecoveryRow(Prefijo + Guid.NewGuid().ToString("N"), "c" + r.Next(500), "CAMPAÑA PRUEBA " + r.Next(500), "voice",
-            "55" + r.Next(10_000_000, 99_999_999), "ivr", data, "mensaje de prueba", 1, 0, r.Next(60), null, null,
-            0.5m, dial, null, 200, "OK", false, null, null, "5512345678");
+        return new RecoveryRow(Prefijo + Guid.NewGuid().ToString("N"), "CAMPAÑA PRUEBA " + r.Next(500),
+            "55" + r.Next(10_000_000, 99_999_999), "ivr", data, "mensaje de prueba", 1, 0, r.Next(60),
+            0.5m, dial, null, 200, false, null);
     }
 
     private sealed class OutputLogger(ITestOutputHelper o) : ILogger<RecoveryRepository>
