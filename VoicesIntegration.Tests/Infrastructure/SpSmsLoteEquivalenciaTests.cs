@@ -36,6 +36,8 @@ public sealed class SpSmsLoteEquivalenciaTests(ITestOutputHelper output)
             ("""{"message_id":"{P}8","status":"SENT","datetime":"2026-11-08T12:40:00-06:00"}""", 64, null),
             ("""{"message_id":"{P}8","status":"FAILED","datetime":"2026-11-08T12:41:00-06:00"}""", 65, Det1),
             ("""{"message_id":"{P}8","status":"SENT","datetime":"2026-11-08T12:40:30-06:00"}""", 66, null),
+            ("""{"message_id":"{P}9","status":"SENT","datetime":"2026-11-08T18:42:00.000Z","number":"5555555555","operator":"TELCEL"}""", 67, null),
+            ("""{"message_id":"{P}10","status":"EXPIRED","datetime":"2026-11-08T18:43:00.000Z","number":"5555555556","operator":null}""", 68, null),
         ],
     ];
 
